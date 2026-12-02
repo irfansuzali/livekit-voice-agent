@@ -94,3 +94,7 @@ Dockerfile                   container image LiveKit Cloud builds on deploy
 ## Credits
 
 Scaffolded from LiveKit's [agent-starter-python](https://github.com/livekit-examples/agent-starter-python) template (MIT).
+
+## License
+
+[MIT](LICENSE) © 2026 Irfan Suzali. Includes code from LiveKit's starter, used under its MIT license.
