@@ -226,6 +226,35 @@ flowchart LR
 
 ---
 
+## 9. Visuals: the agent shows diagrams, images and links ✅
+
+While it talks, the agent can put a **visual** inline in the transcript: a Mermaid diagram, an image, a video, or a link card. It uses LiveKit's pattern for [forwarding tool calls to the frontend](https://docs.livekit.io/agents/logic/tools/forwarding/) over **RPC** (remote procedure call: the agent calls a function that lives in the browser).
+
+```mermaid
+sequenceDiagram
+    participant U as Visitor
+    participant LLM as Agent (LLM)
+    participant T as show_visual tool
+    participant P as Web page
+    U->>LLM: "What's his background?"
+    LLM->>T: show_visual("career-timeline")
+    T->>T: id in visuals.json and not a draft?
+    T->>P: RPC showVisual {"id": "career-timeline"}
+    P->>P: look up id in the same visuals.json
+    P-->>T: "shown" (~0.1 s)
+    T-->>LLM: "on screen, mention it briefly"
+    LLM->>U: "...I've put a quick timeline on screen."
+    Note over P: card appears inline after the agent's reply
+```
+
+- **One catalog, [`src/knowledge/visuals.json`](../src/knowledge/visuals.json).** Both the agent (its prompt lists ids and *when* to show each) and the page (it renders the entry) read it. The agent only ever sends an **id**, so it can't put arbitrary content on screen.
+- **Drafts** (placeholders) appear only in the page's free preview, `?demo`, never to visitors. `tests/test_visuals.py` checks ids, required fields, that local files exist, and that placeholders stay drafts.
+- **No screen, no claim.** In `lk agent console`/debugger (no room) or when the visitor isn't on the web page (RPC error), the tool says so, and the agent answers without mentioning a visual.
+- **Why RPC, not byte streams?** [Byte streams](https://docs.livekit.io/transport/data/byte-streams/) send the file itself, which suits images the agent *generates*. Curated visuals already live on the page, so a 30-byte id is faster and safer.
+- **Preview without credits:** `http://localhost:5173/?demo` plays a scripted conversation through the same transcript component as a live call (`?demo=all`, `?demo=6` freeze it for layout work).
+
+---
+
 ## Glossary
 
 - **Room:** a virtual "call" that participants (humans and agents) join.

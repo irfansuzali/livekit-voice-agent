@@ -7,6 +7,9 @@ import { AgentChatTranscript } from '@/components/agents-ui/agent-chat-transcrip
 import { AgentControlBar } from '@/components/agents-ui/agent-control-bar';
 import { AgentSessionProvider } from '@/components/agents-ui/agent-session-provider';
 import { Button } from '@/components/ui/button';
+import { DemoView } from '@/visuals/DemoView';
+import { useShowVisualRpc } from '@/visuals/useShowVisualRpc';
+import { VisualCard } from '@/visuals/VisualCard';
 
 // Same-origin token endpoint, served by the Cloudflare Worker in worker/index.ts.
 // The Worker decides which agent joins, so the page doesn't pass an agent name.
@@ -16,7 +19,12 @@ const TOKEN_SOURCE = TokenSource.endpoint('/api/token');
 // period), so wait longer than the 20 s default before giving up.
 const AGENT_CONNECT_TIMEOUT_MS = 45_000;
 
-const AURA_COLOR = '#1FD5F9';
+// A deeper cyan than LiveKit's default (#1FD5F9) so it reads on white.
+const AURA_COLOR = '#0EA5E9';
+
+// http://localhost:5173/?demo previews the visuals with a scripted
+// conversation: no agent, no LiveKit connection, no credits.
+const IS_DEMO = new URLSearchParams(window.location.search).has('demo');
 
 const STATUS: Record<string, string> = {
   disconnected: 'Ready when you are',
@@ -37,6 +45,8 @@ function Conversation() {
   const [chatOpen, setChatOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  // Diagrams, images, videos and links the agent puts on screen via RPC.
+  const { shown, clear: clearVisuals } = useShowVisualRpc(session.room);
 
   const onMicError = (error: unknown) => {
     const name = error instanceof Error ? error.name : '';
@@ -66,13 +76,13 @@ function Conversation() {
   };
 
   return (
-    <div className="flex w-full max-w-xl flex-col items-center gap-6">
+    <div className="flex w-full max-w-2xl flex-col items-center gap-6">
       <AgentAudioVisualizerAura
-        size="xl"
+        size={session.isConnected ? 'lg' : 'xl'}
         color={AURA_COLOR}
         colorShift={0.1}
         state={state}
-        themeMode="dark"
+        themeMode="light"
         audioTrack={microphoneTrack}
       />
 
@@ -81,7 +91,7 @@ function Conversation() {
       </p>
 
       {micError && (
-        <p role="alert" className="max-w-md text-center text-sm text-red-400">
+        <p role="alert" className="max-w-md text-center text-sm text-red-600">
           {micError}
         </p>
       )}
@@ -91,7 +101,12 @@ function Conversation() {
           <AgentChatTranscript
             agentState={state}
             messages={messages}
-            className="h-56 w-full"
+            visuals={shown.map(({ visual, at }) => ({
+              key: `${visual.id}-${at}`,
+              at,
+              node: <VisualCard visual={visual} />,
+            }))}
+            className="h-[28rem] w-full"
           />
           <AgentControlBar
             variant="livekit"
@@ -99,7 +114,10 @@ function Conversation() {
             isChatOpen={chatOpen}
             onIsChatOpenChange={setChatOpen}
             controls={{ camera: false, screenShare: false }}
-            onDisconnect={() => session.end()}
+            onDisconnect={() => {
+              clearVisuals();
+              session.end();
+            }}
             onDeviceError={({ error }) => onMicError(error)}
             className="w-full"
           />
@@ -121,7 +139,7 @@ export default function App() {
 
   return (
     <AgentSessionProvider session={session}>
-      <main className="dark bg-background text-foreground flex min-h-svh flex-col items-center justify-center gap-8 px-6 py-12">
+      <main className="bg-background text-foreground flex min-h-svh flex-col items-center justify-center gap-8 px-6 py-12">
         <header className="max-w-xl text-center">
           <h1 className="text-3xl font-semibold tracking-tight">Talk to Irfan&apos;s AI assistant</h1>
           <p className="text-muted-foreground mt-3">
@@ -130,7 +148,7 @@ export default function App() {
           </p>
         </header>
 
-        <Conversation />
+        {IS_DEMO ? <DemoView /> : <Conversation />}
 
         <footer className="text-muted-foreground max-w-xl text-center text-xs">
           Uses your microphone. It&apos;s an AI, so it can make mistakes; confirm anything

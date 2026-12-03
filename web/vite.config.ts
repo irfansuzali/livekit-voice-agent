@@ -9,6 +9,11 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss(), cloudflare()],
   resolve: {
-    alias: { '@': path.resolve(__dirname, './src') },
+    alias: {
+      '@': path.resolve(__dirname, './src'),
+      // The visuals catalog is shared with the agent (repo-root src/knowledge).
+      '@knowledge': path.resolve(__dirname, '../src/knowledge'),
+    },
   },
+  server: { fs: { allow: ['.', '../src/knowledge'] } },
 })

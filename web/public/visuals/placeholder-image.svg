@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" font-family="system-ui, sans-serif">
+  <rect width="640" height="360" rx="16" fill="#111827"/>
+  <rect x="24" y="24" width="592" height="40" rx="8" fill="#1f2937"/>
+  <circle cx="48" cy="44" r="6" fill="#ef4444"/><circle cx="68" cy="44" r="6" fill="#f59e0b"/><circle cx="88" cy="44" r="6" fill="#10b981"/>
+  <rect x="24" y="84" width="180" height="252" rx="8" fill="#1f2937"/>
+  <polyline points="232,300 300,250 360,270 420,190 480,210 560,120 600,140" fill="none" stroke="#1FD5F9" stroke-width="4" stroke-linejoin="round"/>
+  <line x1="232" y1="316" x2="604" y2="316" stroke="#374151" stroke-width="2"/>
+  <text x="418" y="110" fill="#9ca3af" font-size="18" text-anchor="middle">Your screenshot goes here</text>
+  <text x="418" y="134" fill="#6b7280" font-size="13" text-anchor="middle">web/public/visuals/&lt;name&gt;.png</text>
+</svg>
