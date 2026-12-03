@@ -22,3 +22,10 @@ The starter's existing `ruff.yml` serves as the PR check, rather than adding a d
 - ✅ A human gate stands in for the missing staging environment.
 - ⚠️ The approval step is manual: I compare the Simulations result before clicking approve. A later improvement could make the deploy job wait for Simulations automatically (e.g. `workflow_run` or a single workflow with `needs:`).
 - ⚠️ Merged-but-not-deployed commits can pile up if I don't approve, so `main` might not match production.
+
+## Implementation notes (Phase 3, 2026-12-03)
+- `main` is protected by a repository **ruleset** ("Protect main"), GitHub's newer replacement for classic branch protection. Rules: require a pull request, require the `ruff-check` status check, block force pushes, and block deletion. The bypass list is empty.
+- **Required approvals: 0.** GitHub doesn't let authors approve their own PRs, so on a solo repo, requiring 1 approval would block every merge. The PR and the required check are the gate.
+- **"Require branch up to date": off.** That's less friction for a solo repo. Worth turning on once several PRs are open at the same time.
+- **Squash merge only**, with the PR title and description as the commit message, and branches deleted after merge. Each PR becomes one readable commit on `main`.
+- `ruff.yml` runs on *every* PR, with no path filters. That matters: if a required check never runs on a PR, for example because a path filter skipped it, the PR waits forever.

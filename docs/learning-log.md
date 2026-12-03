@@ -65,3 +65,20 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Text-first testing** (`lk agent debugger`) uses only the LLM, with no STT or TTS, so it's much cheaper than voice sessions for testing prompts.
 - Agent deployment regions are `us-east`, `eu-central`, and `ap-south`, and **a region can't be changed after creation**. I'll use `us-east` when I deploy.
 - GitHub Actions `paths-ignore` skips a workflow only if **every** changed file matches the patterns. Mixed pushes still run.
+
+---
+
+## Phase 3: CI guardrails (2026-12-03)
+
+**Did:**
+- Protected `main` with a GitHub **ruleset**: PR required, `ruff-check` must pass, no force pushes, no deletion, no bypass.
+- Switched the repo to **squash merge only**, with branches deleted automatically after merge.
+- Proved it works: a direct `git push origin HEAD:main` was **rejected**, and this very change went in through a PR instead.
+
+**Learned:**
+- **Rulesets vs. branch protection:** rulesets are GitHub's newer system. They can be layered, can be viewed by anyone with read access, and can be switched between "evaluate" and "active".
+- A required status check is matched by its **check-run name**, which is the job ID (`ruff-check`), not the workflow name (`Ruff`). I looked it up with `gh api repos/<repo>/commits/main/check-runs`.
+- On a solo repo, set **required approvals to 0**, because you can't approve your own PR.
+
+**Gotchas:**
+- Don't put `paths` filters on a workflow whose check is *required*. If it's skipped, the PR hangs on "Expected — waiting for status".
