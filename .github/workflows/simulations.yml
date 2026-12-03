@@ -3,22 +3,21 @@
 # rather than on every pull request push. Run
 # `lk agent simulate text --scenarios scenarios.yaml` locally while iterating.
 #
-# Pushes that change ONLY the files below skip this workflow, to save inference
-# credits: they can't change agent behavior. If a push mixes docs with code or
-# scenarios.yaml, it still runs. Use "Run workflow" in the Actions tab
-# (workflow_dispatch) to run it on demand.
+# Runs only when something that can change the agent's behavior changes, to
+# save the free plan's simulation turns (350/month) and inference credits:
+# agent code and knowledge (src/), the scenarios, or dependencies. Docs, the
+# web page, workflows and config don't trigger it. Use "Run workflow" in the
+# Actions tab (workflow_dispatch) to run it on demand, e.g. after a CI change.
 name: Simulations
 
 on:
   push:
     branches: [ main ]
-    paths-ignore:
-      - '**.md'          # README, docs, AGENTS.md, CLAUDE.md
-      - 'docs/**'
-      - 'LICENSE'
-      - '.github/assets/**'
-      - 'web/**'         # the web page doesn't change agent behavior
-      - '.github/workflows/web.yml'
+    paths:
+      - 'src/**'           # agent code, prompts, knowledge (profile, deep dives, visuals)
+      - 'scenarios.yaml'   # the tests themselves
+      - 'pyproject.toml'   # dependency changes can change behavior
+      - 'uv.lock'
   workflow_dispatch:
 
 permissions:
