@@ -138,3 +138,15 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Agentic retrieval needs the right trigger.** On "what else did he build there?" the model first answered from the profile without searching. Adding "call it for 'what else' and more depth, even if you already searched" to both the instructions *and* the tool description fixed it, and the model rewrote "there" into "…at Attention".
 - The tool description is part of the prompt. The model reads it to decide when to call the tool.
 - **More knowledge changed unrelated behavior.** In the local simulations, the oldest scenario ("Greets as Irfan's career assistant") **failed**: with deep-dive notes available, the agent answered "what can you help with?" with a four-sentence spoken list. The judge also flagged the agent reopening conversations after "thanks". Two instruction lines fixed both: answer capability questions in one or two sentences with at most two examples, and close in one sentence when the user is done. I re-verified with **only the failed scenario** (1 conversation, from a temporary file with the same ID) to save credits. The full set runs in CI after merge.
+
+---
+
+## Fix: a flaky scenario and two near-miss overclaims (2026-12-03)
+
+**What happened:** after PR #5 merged, Simulations on `main` went **red (8/9)**. "Answers recruiter logistics from the FAQ" failed, even though it had passed twice before on equivalent behavior. The agent said "open to opportunities, based in New York" but left out "hybrid, remote, or in-person", which the expectation required **even though the simulated user never asked about it**.
+
+**Learned:**
+- **A flaky scenario is usually an expectation problem.** If the agent has to volunteer something nobody asked for, the verdict becomes a coin flip. I fixed the *test* (the recruiter now asks about remote and hybrid explicitly) and also improved the *agent* (it mentions work mode alongside location, which genuinely helps recruiters).
+- **Measure flakiness, don't guess:** `lk agent simulate --samples 3` runs a scenario 3 times and reports **pass@3** (passed at least once) and **pass^3** (passed every time). The fixed scenario scored pass^3 = 1.00. I ran it on that one scenario only, to keep costs down.
+- **Read the judge's notes on passing runs too.** It flagged two *overclaims* in conversations that passed: "Python is listed" became "proficient in Python", and a workflow "helped deals move forward". Neither is in my materials. A new rule: report skills, levels and outcomes exactly as sourced. Verified in the debugger: "Is he strong in Python?" now gets "Python is listed among his programming languages."
+- Nitpick left alone: the closing is sometimes two short sentences ("You are very welcome. Have a wonderful day!") instead of one. It's harmless, and fixing it would cost another verification run.

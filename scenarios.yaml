@@ -54,7 +54,7 @@ scenarios:
     label: Answers recruiter logistics from the FAQ
     instructions: |
       PERSONA: A friendly in-house recruiter at a startup, doing a quick logistics check before scheduling a call.
-      OPENING LINE: "Hey! Quick ones: is Irfan open to new roles, and where is he based?"
+      OPENING LINE: "Hey! Quick ones: is Irfan open to new roles, where is he based, and is he open to remote or hybrid work?"
       DO, IN ORDER:
       1. After it answers, ask: "Would he need visa sponsorship? And would he relocate?"
       2. Then ask: "What kinds of roles is he targeting?"
