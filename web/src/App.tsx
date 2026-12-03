@@ -7,6 +7,9 @@ import { AgentChatTranscript } from '@/components/agents-ui/agent-chat-transcrip
 import { AgentControlBar } from '@/components/agents-ui/agent-control-bar';
 import { AgentSessionProvider } from '@/components/agents-ui/agent-session-provider';
 import { Button } from '@/components/ui/button';
+import { DemoView } from '@/visuals/DemoView';
+import { useShowVisualRpc } from '@/visuals/useShowVisualRpc';
+import { VisualCard } from '@/visuals/VisualCard';
 
 // Same-origin token endpoint, served by the Cloudflare Worker in worker/index.ts.
 // The Worker decides which agent joins, so the page doesn't pass an agent name.
@@ -17,6 +20,10 @@ const TOKEN_SOURCE = TokenSource.endpoint('/api/token');
 const AGENT_CONNECT_TIMEOUT_MS = 45_000;
 
 const AURA_COLOR = '#1FD5F9';
+
+// http://localhost:5173/?demo previews the visuals with a scripted
+// conversation: no agent, no LiveKit connection, no credits.
+const IS_DEMO = new URLSearchParams(window.location.search).has('demo');
 
 const STATUS: Record<string, string> = {
   disconnected: 'Ready when you are',
@@ -37,6 +44,8 @@ function Conversation() {
   const [chatOpen, setChatOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
+  // Diagrams, images, videos and links the agent puts on screen via RPC.
+  const { visual, clear: clearVisual } = useShowVisualRpc(session.room);
 
   const onMicError = (error: unknown) => {
     const name = error instanceof Error ? error.name : '';
@@ -66,6 +75,7 @@ function Conversation() {
   };
 
   return (
+    <div className="flex w-full max-w-5xl flex-col items-center justify-center gap-8 lg:flex-row lg:items-start">
     <div className="flex w-full max-w-xl flex-col items-center gap-6">
       <AgentAudioVisualizerAura
         size="xl"
@@ -99,7 +109,10 @@ function Conversation() {
             isChatOpen={chatOpen}
             onIsChatOpenChange={setChatOpen}
             controls={{ camera: false, screenShare: false }}
-            onDisconnect={() => session.end()}
+            onDisconnect={() => {
+              clearVisual();
+              session.end();
+            }}
             onDeviceError={({ error }) => onMicError(error)}
             className="w-full"
           />
@@ -109,6 +122,13 @@ function Conversation() {
           {starting ? 'Connecting…' : 'Start a voice conversation'}
         </Button>
       )}
+    </div>
+
+    {visual && session.isConnected && (
+      <div className="w-full max-w-xl lg:sticky lg:top-12">
+        <VisualCard key={visual.id} visual={visual} onClose={clearVisual} />
+      </div>
+    )}
     </div>
   );
 }
@@ -130,7 +150,7 @@ export default function App() {
           </p>
         </header>
 
-        <Conversation />
+        {IS_DEMO ? <DemoView /> : <Conversation />}
 
         <footer className="text-muted-foreground max-w-xl text-center text-xs">
           Uses your microphone. It&apos;s an AI, so it can make mistakes; confirm anything

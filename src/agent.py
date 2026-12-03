@@ -1,9 +1,11 @@
 import asyncio
+import json
 import logging
 import textwrap
 from pathlib import Path
 
 from dotenv import load_dotenv
+from livekit import rtc
 from livekit.agents import (
     Agent,
     AgentServer,
@@ -14,6 +16,7 @@ from livekit.agents import (
     TurnHandlingOptions,
     cli,
     function_tool,
+    get_job_context,
     inference,
     room_io,
     text_transforms,
@@ -37,6 +40,18 @@ PROFILE = PROFILE_PATH.read_text(encoding="utf-8").strip()
 # found", so the agent says it doesn't know instead of stretching a weak match.
 KNOWLEDGE = KnowledgeBase.from_directory()
 NO_HIT_SCORE = 1.0
+
+# Visuals the agent can put on the visitor's screen (diagrams, images, videos,
+# links). Shared with the web page, which renders them; the agent only sends
+# an id over RPC. Drafts are for the page's ?demo preview, never for visitors.
+VISUALS_PATH = Path(__file__).parent / "knowledge" / "visuals.json"
+VISUALS = [
+    v
+    for v in json.loads(VISUALS_PATH.read_text(encoding="utf-8"))["visuals"]
+    if not v.get("draft")
+]
+VISUAL_IDS = {v["id"] for v in VISUALS}
+VISUALS_PROMPT = "\n".join(f"- {v['id']}: {v['when']}" for v in VISUALS)
 
 
 class Assistant(Agent):
@@ -103,7 +118,16 @@ class Assistant(Agent):
                 - Protect privacy and minimize sensitive data.
                 """
             )
-            + f"\n# Irfan's profile\n\n<profile>\n{PROFILE}\n</profile>\n",
+            + textwrap.dedent(
+                """
+                # Visuals
+
+                The visitor is on a web page next to you. You can put a visual on their screen with the show_visual tool. When the topic matches one of the visuals below, call show_visual once, then answer normally and mention it in a few words, for example "I've put a timeline on screen." Don't describe the visual in detail, don't show the same visual twice in a conversation, and only use the ids listed here. Only say a visual is on screen when show_visual confirms it; if it reports no screen, answer normally without mentioning visuals.
+
+                """
+            )
+            + VISUALS_PROMPT
+            + f"\n\n# Irfan's profile\n\n<profile>\n{PROFILE}\n</profile>\n",
         )
 
     @function_tool()
@@ -155,6 +179,51 @@ class Assistant(Agent):
             "Relevant notes, most relevant first. Answer only from these and the "
             "profile; if they don't answer the question, say you don't have that "
             f"detail.\n\n{notes}"
+        )
+
+    @function_tool()
+    async def show_visual(self, context: RunContext, visual_id: str) -> str:
+        """Put a diagram, image, video, or link on the visitor's screen while you talk.
+        Use it when the conversation matches one of the visuals listed in your
+        instructions, at most once per visual.
+
+        Args:
+            visual_id: The id of a visual from the Visuals list, e.g. "career-timeline".
+        """
+        if visual_id not in VISUAL_IDS:
+            return f"No visual with id {visual_id!r}. Answer without a visual."
+
+        no_screen = (
+            "No screen is available to show it on. Answer normally and don't "
+            "mention any visual."
+        )
+        try:
+            visitor = context.session.room_io.linked_participant
+        except RuntimeError:
+            # Console mode (lk agent console / debugger) has no room at all.
+            return no_screen
+        if visitor is None:
+            return no_screen
+        try:
+            # The web page registers "showVisual" (web/src/visuals/useShowVisualRpc.ts).
+            await get_job_context().room.local_participant.perform_rpc(
+                destination_identity=visitor.identity,
+                method="showVisual",
+                payload=json.dumps({"id": visual_id}),
+                response_timeout=3.0,
+            )
+        except rtc.RpcError as e:
+            # e.g. 1400 UNSUPPORTED_METHOD when the visitor isn't on the web page
+            # (Agent Console, simulations, a phone call). Not worth interrupting for.
+            logger.info(
+                "show_visual_failed",
+                extra={"visual": visual_id, "code": e.code, "error": e.message},
+            )
+            return no_screen
+
+        logger.info("show_visual", extra={"visual": visual_id})
+        return (
+            "The visual is now on the visitor's screen. Mention it briefly and answer."
         )
 
 

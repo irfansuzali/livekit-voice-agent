@@ -1,0 +1,47 @@
+{
+  "_readme": "Visuals the agent can put on screen with the show_visual tool. The agent sends only an id; the web page renders the entry. 'when' tells the agent when to show it. 'draft' entries appear only in the page's ?demo preview, never to visitors. Images and videos go in web/public/visuals/. Only publish what is public and approved (no employer-confidential screenshots).",
+  "visuals": [
+    {
+      "id": "career-timeline",
+      "kind": "diagram",
+      "title": "Irfan's career at a glance",
+      "caption": "From electrical engineering to forward deployed AI engineering.",
+      "when": "The user asks about Irfan's background, career path, or experience overall.",
+      "mermaid": "timeline\n  title Career timeline\n  section Education\n    UIUC : BS Electrical Engineering\n  section Veeva Systems\n    Jun 2021 : Associate Consultant\n    Nov 2023 : Technical Consultant\n  section Attention\n    Mar 2026 : Forward Deployed Engineer : AI workflows for revenue teams"
+    },
+    {
+      "id": "voice-agent-architecture",
+      "kind": "diagram",
+      "title": "How this voice agent works",
+      "caption": "The assistant you're talking to: a LiveKit voice pipeline, with tools to search Irfan's career notes and put visuals on your screen.",
+      "when": "The user asks how this assistant works, how it was built, or about Irfan's voice AI or RAG experience.",
+      "mermaid": "flowchart TB\n  MIC[\"🎤 Your voice\"] -->|LiveKit WebRTC| STT[Speech to text]\n  STT --> LLM[Language model]\n  LLM -.->|search| K[(Career notes)]\n  LLM -.->|show_visual| P[This panel]\n  LLM --> TTS[Text to speech]\n  TTS -->|LiveKit WebRTC| SPK[\"🔊 Agent's voice\"]"
+    },
+    {
+      "id": "voice-agent-repo",
+      "kind": "link",
+      "title": "Source code: livekit-voice-agent",
+      "caption": "The full project on GitHub: agent, tests, simulations, CI/CD, and design docs.",
+      "when": "The user wants to see the code, the GitHub repository, or Irfan's projects.",
+      "url": "https://github.com/irfansuzali/livekit-voice-agent"
+    },
+    {
+      "id": "forecasting-screenshot",
+      "kind": "image",
+      "draft": true,
+      "title": "Revenue forecasting (placeholder)",
+      "caption": "Example slot for a screenshot or redrawn diagram of the forecasting feature.",
+      "when": "The user asks about Irfan's product work on revenue forecasting.",
+      "src": "/visuals/placeholder-image.svg"
+    },
+    {
+      "id": "workflow-demo-video",
+      "kind": "video",
+      "draft": true,
+      "title": "Workflow demo (placeholder)",
+      "caption": "Example slot for a short screen recording or a YouTube/Loom demo.",
+      "when": "The user asks to see a demo of an AI workflow Irfan built.",
+      "src": ""
+    }
+  ]
+}

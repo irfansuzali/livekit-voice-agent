@@ -21,6 +21,7 @@
     "livekit-client": "^2.26.2",
     "livekit-server-sdk": "^2.20.1",
     "lucide-react": "^1.87.0",
+    "mermaid": "^12.4.1",
     "motion": "^14.14.0",
     "radix-ui": "^1.8.1",
     "react": "^19.3.1",
