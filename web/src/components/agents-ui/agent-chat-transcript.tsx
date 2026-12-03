@@ -1,6 +1,6 @@
 'use client';
 
-import { type ComponentProps, useEffect, useRef } from 'react';
+import { type ComponentProps, Fragment, type ReactNode, useEffect, useRef } from 'react';
 import { type AgentState, type ReceivedMessage } from '@livekit/components-react';
 import { Streamdown } from 'streamdown';
 import { Bubble, BubbleContent } from '@/components/ui/bubble';
@@ -16,6 +16,28 @@ import {
   useMessageScroller,
 } from '@/components/ui/message-scroller';
 import { AgentChatIndicator } from '@/components/agents-ui/agent-chat-indicator';
+
+export interface TranscriptVisual {
+  key: string;
+  at: number;
+  node: ReactNode;
+}
+
+/** Map each visual to the agent message it follows ('' = end of transcript). */
+function placeVisuals(messages: ReceivedMessage[], visuals: TranscriptVisual[]) {
+  const after = new Map<string, TranscriptVisual[]>();
+  for (const visual of visuals) {
+    // The user turn that triggered it: the last local message before it was shown.
+    const lastUser = messages.filter((m) => m.from?.isLocal && m.timestamp <= visual.at).at(-1);
+    // The agent's reply to that turn.
+    const reply = messages.find(
+      (m) => !m.from?.isLocal && m.timestamp > (lastUser?.timestamp ?? -Infinity)
+    );
+    const anchor = reply?.id ?? '';
+    after.set(anchor, [...(after.get(anchor) ?? []), visual]);
+  }
+  return after;
+}
 
 /**
  * Props for the AgentChatTranscript component.
@@ -61,6 +83,12 @@ export interface AgentChatTranscriptProps
    * @defaultValue []
    */
   messages?: ReceivedMessage[];
+  /**
+   * Extra items (e.g. visual cards) shown inline. Each one is placed right
+   * after the agent's reply to the question that preceded it (`at` = when it
+   * was shown, in ms). Added for this project; not part of upstream Agents UI.
+   */
+  visuals?: TranscriptVisual[];
   /**
    * Additional CSS class names to apply to the conversation container.
    */
@@ -113,9 +141,18 @@ export function AgentChatTranscript({
   spacerClassName,
   agentState,
   messages = [],
+  visuals = [],
   className,
   ...props
 }: AgentChatTranscriptProps) {
+  const visualsAfter = placeVisuals(messages, visuals);
+  const renderVisuals = (anchor: string) =>
+    (visualsAfter.get(anchor) ?? []).map((v) => (
+      <MessageScrollerItem key={`visual-${v.key}`}>
+        <div className="w-full max-w-[min(100%,34rem)] py-1">{v.node}</div>
+      </MessageScrollerItem>
+    ));
+
   const anchorsLocalMessages =
     scrollAnchor === true || scrollAnchor === 'any' || scrollAnchor === 'user';
 
@@ -152,7 +189,8 @@ export function AgentChatTranscript({
               }
 
               return (
-                <MessageScrollerItem key={id} messageId={id} scrollAnchor={_scrollAnchor}>
+                <Fragment key={id}>
+                <MessageScrollerItem messageId={id} scrollAnchor={_scrollAnchor}>
                   <Message align={isUser ? 'end' : 'start'} title={title}>
                     <MessageContent>
                       <Bubble
@@ -166,8 +204,13 @@ export function AgentChatTranscript({
                     </MessageContent>
                   </Message>
                 </MessageScrollerItem>
+                {renderVisuals(id)}
+                </Fragment>
               );
             })}
+
+            {/* Visuals whose reply hasn't been transcribed yet */}
+            {renderVisuals('')}
 
             {/* Agent is thinking indicator */}
             {agentState === 'thinking' && (

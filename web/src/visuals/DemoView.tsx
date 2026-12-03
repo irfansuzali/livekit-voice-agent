@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { type ReceivedMessage } from '@livekit/components-react';
 
 import { AgentAudioVisualizerAura } from '@/components/agents-ui/agent-audio-visualizer-aura';
+import { AgentChatTranscript, type TranscriptVisual } from '@/components/agents-ui/agent-chat-transcript';
 import { Button } from '@/components/ui/button';
 
 import { VISUALS } from './catalog';
 import { VisualCard } from './VisualCard';
 
-// A scripted example exchange per visual, to preview how a visual appears
-// alongside the conversation. Nothing here talks to LiveKit.
+// Scripted exchanges, one per visual, played through the SAME transcript
+// component a live call uses. Free to iterate on: nothing talks to LiveKit.
 const SCRIPT: Record<string, { user: string; agent: string }> = {
   'career-timeline': {
     user: "What's Irfan's background?",
@@ -25,8 +27,7 @@ const SCRIPT: Record<string, { user: string; agent: string }> = {
   },
   'forecasting-screenshot': {
     user: 'Tell me about the forecasting product work.',
-    agent:
-      'At Attention he was product lead for revenue forecasting. Here is a look at what was built.',
+    agent: 'At Attention he was product lead for revenue forecasting. Here is a look at what was built.',
   },
   'workflow-demo-video': {
     user: 'Do you have a demo of one of his workflows?',
@@ -34,65 +35,80 @@ const SCRIPT: Record<string, { user: string; agent: string }> = {
   },
 };
 
+type Step =
+  | { kind: 'message'; message: ReceivedMessage }
+  | { kind: 'visual'; visual: TranscriptVisual };
+
+function fakeMessage(id: string, timestamp: number, text: string, isLocal: boolean) {
+  // Same shape as a real transcript message; only the fields the transcript reads.
+  return { id, timestamp, type: 'chatMessage', message: text, from: { isLocal } } as unknown as ReceivedMessage;
+}
+
+function buildSteps(): Step[] {
+  const steps: Step[] = [];
+  VISUALS.forEach((visual, i) => {
+    const line = SCRIPT[visual.id];
+    if (!line) return;
+    const t = 1_000_000 + i * 10_000;
+    // Real order of events: user asks -> agent calls show_visual -> agent speaks.
+    steps.push({ kind: 'message', message: fakeMessage(`u${i}`, t, line.user, true) });
+    steps.push({ kind: 'visual', visual: { key: visual.id, at: t + 1, node: <VisualCard visual={visual} /> } });
+    steps.push({ kind: 'message', message: fakeMessage(`a${i}`, t + 2, line.agent, false) });
+  });
+  return steps;
+}
+
+const STEP_MS = 1400;
+
 export function DemoView() {
-  // ?demo=3 opens on the third visual and doesn't auto-advance.
-  const start = Number(new URLSearchParams(window.location.search).get('demo'));
-  const [index, setIndex] = useState(start > 0 ? (start - 1) % VISUALS.length : 0);
-  const [auto, setAuto] = useState(!(start > 0));
-  const visual = VISUALS[index];
-  const line = SCRIPT[visual.id];
+  const steps = useMemo(() => buildSteps(), []);
+  // ?demo=all shows the whole conversation; ?demo=6 freezes after 6 steps
+  // (handy for screenshots and layout tweaks). Plain ?demo plays it.
+  const param = new URLSearchParams(window.location.search).get('demo');
+  const frozen = param === 'all' ? steps.length : Number(param) || 0;
+  const [count, setCount] = useState(frozen || 1);
+  const [autoplay, setAutoplay] = useState(!frozen);
+  const playing = autoplay && count < steps.length;
 
   useEffect(() => {
-    if (!auto) return;
-    const t = setTimeout(() => setIndex((i) => (i + 1) % VISUALS.length), 8000);
+    if (!playing) return;
+    const t = setTimeout(() => setCount((c) => c + 1), STEP_MS);
     return () => clearTimeout(t);
-  }, [index, auto]);
+  }, [count, playing]);
 
-  const go = (i: number) => {
-    setAuto(false);
-    setIndex((i + VISUALS.length) % VISUALS.length);
-  };
+  const visible = steps.slice(0, count);
+  const messages = visible.flatMap((s) => (s.kind === 'message' ? [s.message] : []));
+  const visuals = visible.flatMap((s) => (s.kind === 'visual' ? [s.visual] : []));
+  const last = visible.at(-1);
+  const agentState = !playing
+    ? 'listening'
+    : last?.kind === 'message' && last.message.from?.isLocal
+      ? 'thinking'
+      : 'speaking';
 
   return (
-    <div className="flex w-full max-w-5xl flex-col items-center gap-8">
-      <p className="rounded-full border border-amber-500/40 bg-amber-500/10 px-4 py-1 text-xs text-amber-300">
-        Preview mode: scripted example, no agent connected
+    <div className="flex w-full max-w-2xl flex-col items-center gap-6">
+      <p className="rounded-full border border-amber-500/40 bg-amber-50 px-4 py-1 text-xs text-amber-800">
+        Preview mode: scripted conversation, no agent connected · drafts included
       </p>
 
-      <div className="flex w-full flex-col items-center justify-center gap-8 lg:flex-row lg:items-start">
-        <div className="flex w-full max-w-xl flex-col items-center gap-6">
-          <AgentAudioVisualizerAura size="lg" color="#1FD5F9" colorShift={0.1} state="speaking" themeMode="dark" />
-          <div className="w-full space-y-3 text-sm">
-            {line && (
-              <>
-                <p className="bg-muted ml-auto w-fit max-w-[85%] rounded-2xl px-4 py-2">{line.user}</p>
-                <p className="max-w-[85%] px-1">{line.agent}</p>
-              </>
-            )}
-            <p className="text-muted-foreground px-1 font-mono text-xs">
-              → tool call: show_visual(&quot;{visual.id}&quot;)
-            </p>
-          </div>
-        </div>
+      <AgentAudioVisualizerAura size="lg" color="#0EA5E9" colorShift={0.1} state={agentState} themeMode="light" />
 
-        <div className="w-full max-w-xl">
-          <VisualCard key={visual.id} visual={visual} />
-          <p className="text-muted-foreground mt-3 text-xs">
-            <span className="font-medium">Shown when:</span> {visual.when}
-            {visual.draft && <span className="ml-2 rounded bg-amber-500/20 px-1.5 py-0.5 text-amber-300">draft: preview only</span>}
-          </p>
-        </div>
-      </div>
+      <AgentChatTranscript agentState={agentState} messages={messages} visuals={visuals} className="h-[28rem] w-full" />
 
       <div className="flex items-center gap-3">
-        <Button variant="outline" size="sm" onClick={() => go(index - 1)}>
-          ← Previous
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setCount(1);
+            setAutoplay(true);
+          }}
+        >
+          ↺ Replay
         </Button>
-        <span className="text-muted-foreground text-xs">
-          {index + 1} / {VISUALS.length} · {visual.kind}
-        </span>
-        <Button variant="outline" size="sm" onClick={() => go(index + 1)}>
-          Next →
+        <Button variant="outline" size="sm" onClick={() => setCount(steps.length)} disabled={count >= steps.length}>
+          Show all
         </Button>
       </div>
     </div>

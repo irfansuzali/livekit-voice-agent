@@ -19,7 +19,8 @@ const TOKEN_SOURCE = TokenSource.endpoint('/api/token');
 // period), so wait longer than the 20 s default before giving up.
 const AGENT_CONNECT_TIMEOUT_MS = 45_000;
 
-const AURA_COLOR = '#1FD5F9';
+// A deeper cyan than LiveKit's default (#1FD5F9) so it reads on white.
+const AURA_COLOR = '#0EA5E9';
 
 // http://localhost:5173/?demo previews the visuals with a scripted
 // conversation: no agent, no LiveKit connection, no credits.
@@ -45,7 +46,7 @@ function Conversation() {
   const [starting, setStarting] = useState(false);
   const [micError, setMicError] = useState<string | null>(null);
   // Diagrams, images, videos and links the agent puts on screen via RPC.
-  const { visual, clear: clearVisual } = useShowVisualRpc(session.room);
+  const { shown, clear: clearVisuals } = useShowVisualRpc(session.room);
 
   const onMicError = (error: unknown) => {
     const name = error instanceof Error ? error.name : '';
@@ -75,14 +76,13 @@ function Conversation() {
   };
 
   return (
-    <div className="flex w-full max-w-5xl flex-col items-center justify-center gap-8 lg:flex-row lg:items-start">
-    <div className="flex w-full max-w-xl flex-col items-center gap-6">
+    <div className="flex w-full max-w-2xl flex-col items-center gap-6">
       <AgentAudioVisualizerAura
-        size="xl"
+        size={session.isConnected ? 'lg' : 'xl'}
         color={AURA_COLOR}
         colorShift={0.1}
         state={state}
-        themeMode="dark"
+        themeMode="light"
         audioTrack={microphoneTrack}
       />
 
@@ -91,7 +91,7 @@ function Conversation() {
       </p>
 
       {micError && (
-        <p role="alert" className="max-w-md text-center text-sm text-red-400">
+        <p role="alert" className="max-w-md text-center text-sm text-red-600">
           {micError}
         </p>
       )}
@@ -101,7 +101,12 @@ function Conversation() {
           <AgentChatTranscript
             agentState={state}
             messages={messages}
-            className="h-56 w-full"
+            visuals={shown.map(({ visual, at }) => ({
+              key: `${visual.id}-${at}`,
+              at,
+              node: <VisualCard visual={visual} />,
+            }))}
+            className="h-[28rem] w-full"
           />
           <AgentControlBar
             variant="livekit"
@@ -110,7 +115,7 @@ function Conversation() {
             onIsChatOpenChange={setChatOpen}
             controls={{ camera: false, screenShare: false }}
             onDisconnect={() => {
-              clearVisual();
+              clearVisuals();
               session.end();
             }}
             onDeviceError={({ error }) => onMicError(error)}
@@ -123,13 +128,6 @@ function Conversation() {
         </Button>
       )}
     </div>
-
-    {visual && session.isConnected && (
-      <div className="w-full max-w-xl lg:sticky lg:top-12">
-        <VisualCard key={visual.id} visual={visual} onClose={clearVisual} />
-      </div>
-    )}
-    </div>
   );
 }
 
@@ -141,7 +139,7 @@ export default function App() {
 
   return (
     <AgentSessionProvider session={session}>
-      <main className="dark bg-background text-foreground flex min-h-svh flex-col items-center justify-center gap-8 px-6 py-12">
+      <main className="bg-background text-foreground flex min-h-svh flex-col items-center justify-center gap-8 px-6 py-12">
         <header className="max-w-xl text-center">
           <h1 className="text-3xl font-semibold tracking-tight">Talk to Irfan&apos;s AI assistant</h1>
           <p className="text-muted-foreground mt-3">
