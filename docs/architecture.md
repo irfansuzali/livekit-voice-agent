@@ -125,7 +125,7 @@ Each conversation runs in its **own job process** inside the worker. A crash in 
 
 ---
 
-## 5. CI/CD pipeline 🔜 (Phase 4)
+## 5. CI/CD pipeline (lint ✅, simulations ✅, branch protection 🔜 Phase 3, deploy 🔜 Phase 6)
 
 ```mermaid
 flowchart LR
@@ -133,7 +133,8 @@ flowchart LR
     PR --> LINT{"Ruff<br/>lint + format"}
     LINT -- "fail" --> B
     LINT -- "pass" --> M["Merge to main<br/>(protected branch)"]
-    M --> SIM{"Simulations<br/>real conversations,<br/>LLM-judged"}
+    M -- "docs-only change" --> SKIP["Simulations skipped"]
+    M -- "code / scenarios change" --> SIM{"Simulations<br/>real conversations,<br/>LLM-judged"}
     SIM -- "fail" --> FIX["Fix on a new branch"]
     SIM -- "pass" --> GATE["⏸ production environment<br/>waits for my approval"]
     GATE --> DEP["livekit/deploy-action<br/>→ LiveKit Cloud"]
@@ -143,10 +144,10 @@ flowchart LR
 | Workflow | Trigger | Cost | Status |
 |---|---|---|---|
 | [`ruff.yml`](../.github/workflows/ruff.yml) | Every PR + push to `main` | Free | ✅ exists |
-| [`simulations.yml`](../.github/workflows/simulations.yml) | Push to `main`, or manual | Uses inference credits | ✅ exists |
-| `deploy.yml` | Push to `main`, gated by approval | Uses agent hosting minutes | 🔜 Phase 4 |
+| [`simulations.yml`](../.github/workflows/simulations.yml) | Push to `main` (skipped when only docs change), or manual | Uses inference credits | ✅ exists |
+| `deploy.yml` | Push to `main`, gated by approval | Uses agent hosting minutes | 🔜 Phase 6 |
 
-Simulations run only after merge, not on every PR push, because each run has real model costs. See [ADR 0004](decisions/0004-ci-cd-pipeline.md).
+Simulations run only after merge, not on every PR push, because each run has real model costs. Pushes that touch only Markdown, `docs/`, or `LICENSE` skip them, since those can't change how the agent behaves. See [ADR 0004](decisions/0004-ci-cd-pipeline.md) and [ADR 0005](decisions/0005-minimize-inference-spend.md).
 
 ---
 

@@ -48,3 +48,20 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 
 **Gotchas:**
 - Starter templates ship CI meant for the *template repo itself*. Read every workflow before adopting it.
+
+---
+
+## Pause before deploying: where credits really go (2026-12-03)
+
+**Did:**
+- Added an MIT [LICENSE](../LICENSE). It keeps LiveKit's original copyright notice, which MIT requires for code derived from their starter.
+- Made Simulations **skip docs-only pushes** (`paths-ignore` in `simulations.yml`).
+- Decided **not** to deploy yet, and reordered the roadmap so production deploy comes last ([ADR 0005](decisions/0005-minimize-inference-spend.md)).
+- Pushed this commit with `[skip ci]`. It only changes CI triggers and docs, and I'd already run ruff locally, so there was no reason to spend a Simulations run on it.
+
+**Learned:**
+- **"Running locally saves credits" is a myth.** Inference is billed per conversation, the same whether the agent runs on my laptop or in LiveKit Cloud. An idle deployed agent costs nothing.
+- The real hidden cost was **CI**: every push to `main`, even a README typo fix, would have run three LLM-judged conversations.
+- **Text-first testing** (`lk agent debugger`) uses only the LLM, with no STT or TTS, so it's much cheaper than voice sessions for testing prompts.
+- Agent deployment regions are `us-east`, `eu-central`, and `ap-south`, and **a region can't be changed after creation**. I'll use `us-east` when I deploy.
+- GitHub Actions `paths-ignore` skips a workflow only if **every** changed file matches the patterns. Mixed pushes still run.

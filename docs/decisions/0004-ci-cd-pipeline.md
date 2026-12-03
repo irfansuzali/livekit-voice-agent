@@ -1,6 +1,6 @@
 # 0004: Lint on PRs, simulations on merge, approval-gated production deploy
 
-- **Status:** Accepted (implementation in Phase 4)
+- **Status:** Accepted (CI guardrails in Phase 3, deploy in Phase 6)
 - **Date:** 2026-12-02
 
 ## Context
@@ -12,7 +12,7 @@ LiveKit Cloud's free plan has **no staging deployment**: whatever deploys goes s
 |---|---|---|
 | PR checks | `pull_request` → `main` | `ruff check` + `ruff format --check` (free, fast). Required to merge. |
 | Protected `main` | Always | Changes land only through a PR with passing checks |
-| Simulations | Push to `main` (after merge) | `lk agent simulate text --scenarios scenarios.yaml` |
+| Simulations | Push to `main` (after merge), skipped for docs-only changes ([ADR 0005](0005-minimize-inference-spend.md)) | `lk agent simulate text --scenarios scenarios.yaml` |
 | Deploy | Push to `main` | `livekit/deploy-action` with `OPERATION: deploy`, inside a GitHub **`production` environment that requires my approval**. I approve only after Simulations pass. |
 
 The starter's existing `ruff.yml` serves as the PR check, rather than adding a duplicate `ci.yml`.
