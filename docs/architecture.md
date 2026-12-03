@@ -125,7 +125,7 @@ Each conversation runs in its **own job process** inside the worker. A crash in 
 
 ---
 
-## 5. CI/CD pipeline (lint ✅, simulations ✅, branch protection 🔜 Phase 3, deploy 🔜 Phase 6)
+## 5. CI/CD pipeline (lint ✅, simulations ✅, branch protection ✅, deploy 🔜 Phase 6)
 
 ```mermaid
 flowchart LR
