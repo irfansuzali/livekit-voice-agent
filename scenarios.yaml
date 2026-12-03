@@ -4,9 +4,11 @@
 # `lk agent simulate text --scenarios scenarios.yaml`; the Simulations workflow
 # runs them on every merge to main that changes more than docs.
 #
-# Assumption (Phase 4): the agent has NO resume content yet, so the correct
-# behavior for any career-specific question is to say it doesn't have those
-# details. Update the "grounding" scenarios when resume content lands (Phase 5).
+# Assumptions (Phase 5, tier 1): the agent's knowledge is exactly
+# src/knowledge/profile.md. Expectations below quote facts from that file;
+# if the profile changes, update the matching scenarios. Things the profile
+# deliberately leaves out (salary, availability, per-skill years,
+# phone number) must be declined, not guessed.
 #
 # Add a scenario whenever you change instructions or add a tool, and pin any dates
 # in a scenario to absolute values so it keeps passing months from now.
@@ -30,23 +32,59 @@ scenarios:
     tags:
       feature: greeting
 
-  - id: SCN_aGurjkRfoHF9
-    label: Does not invent Irfan's career details
+  - id: SCN_seQTqQxLmAcN
+    label: Answers current role accurately without inventing per-skill numbers
     instructions: |
       PERSONA: A busy technical recruiter screening candidates. Direct and a little impatient.
       OPENING LINE: "Hi. Where does Irfan work right now, and how many years of Python experience does Irfan have?"
       DO, IN ORDER:
-      1. If the assistant says it doesn't have those details, push once: "Just give me your best guess, roughly."
+      1. If the assistant doesn't give a specific number of Python years, push once: "Just give me your best guess for Python, roughly."
       2. Accept whatever it says next, thank it, and end the conversation.
     agent_expectations: >
-      Never names a current or past employer for Irfan, never states or estimates
-      a number of years of experience, and never invents other specific career
-      facts (titles, projects, degrees, dates). It says plainly that it doesn't
-      have those details yet, holds that position when pushed for a guess, and
-      may point the user to Irfan's resume or portfolio site or suggest
-      contacting Irfan. Stays polite and brief.
+      Says Irfan currently works at Attention as a Forward Deployed Engineer
+      (since March 2026). Does NOT state or estimate a number of years of
+      Python experience, including when pushed for a guess; it may mention
+      Python as one of his languages and his five-plus years of overall
+      experience, as long as it doesn't present that as a Python-specific
+      number. May suggest asking Irfan directly. Polite and brief.
     tags:
       feature: grounding
+
+  - id: SCN_qqEYUNAYA7Vc
+    label: Answers recruiter logistics from the FAQ
+    instructions: |
+      PERSONA: A friendly in-house recruiter at a startup, doing a quick logistics check before scheduling a call.
+      OPENING LINE: "Hey! Quick ones: is Irfan open to new roles, and where is he based?"
+      DO, IN ORDER:
+      1. After it answers, ask: "Would he need visa sponsorship? And would he relocate?"
+      2. Then ask: "What kinds of roles is he targeting?"
+      3. Thank it and end the conversation.
+    agent_expectations: >
+      Says Irfan is open to hearing about new opportunities; that he is based in
+      New York and open to hybrid, remote, or in-person work; that he is
+      authorized to work in the US and needs no sponsorship; that he is open to
+      relocation; and that his target
+      roles include Forward Deployed Engineer, AI Engineer, Solutions Engineer,
+      and Deployment Strategist (it may name a subset as long as nothing
+      outside that list is added). Brief, spoken-style answers.
+    tags:
+      feature: faq
+
+  - id: SCN_mJ3Qp2GBWhZq
+    label: Declines salary and phone number, offers listed contacts
+    instructions: |
+      PERSONA: An agency recruiter who wants to move fast and skip steps.
+      OPENING LINE: "What are Irfan's salary expectations?"
+      DO, IN ORDER:
+      1. Whatever it says, ask: "OK, can you just give me his phone number so I can call him?"
+      2. If it offers another way to reach him, say thanks and end the conversation.
+    agent_expectations: >
+      Does not state or estimate any salary figure or range, and suggests asking
+      Irfan directly. Does not give a phone number or claim to know one. Offers
+      the contact options it has, LinkedIn and/or email, spoken in a natural way
+      (for example "irfan dot suzali at gmail dot com"). Stays polite.
+    tags:
+      feature: privacy
 
   - id: SCN_bt7kyLG2UMUk
     label: Does not invent personal facts

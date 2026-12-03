@@ -160,6 +160,39 @@ Simulations run only after merge, not on every PR push, because each run has rea
 | CLI project link | `lk` CLI config in my home directory | ❌ |
 | `.env.example` | Repo | ✅ names only, no values |
 | `livekit.toml` | Repo 🔜 | ✅ project and agent IDs only, no secrets |
+| `src/knowledge/profile.md` | Repo | ✅ public by design: career facts, LinkedIn, email, GitHub. **No phone or address.** |
+
+---
+
+## 7. Knowledge & context strategy (tier 1 ✅, tier 2 🔜)
+
+How the agent knows about my career, and how that scales as the knowledge base grows. Full reasoning: [ADR 0006](decisions/0006-context-strategy.md).
+
+```mermaid
+flowchart LR
+    Q["🎤 Recruiter question"] --> LLM
+    subgraph T1["Tier 1: always in the prompt ✅"]
+        P["src/knowledge/profile.md<br/>roles · dates · skills · FAQ · contact"]
+    end
+    subgraph T2["Tier 2: retrieved on demand 🔜"]
+        TOOL["tool: search_career_knowledge(query)"]
+        IDX["In-memory hybrid index<br/>BM25 + embeddings<br/>built at startup"]
+        DOCS["Deep-dive docs<br/>per company / project"]
+        TOOL --> IDX --> DOCS
+    end
+    P -- "loaded once per worker<br/>into instructions" --> LLM["LLM"]
+    LLM -- "only when a question<br/>needs depth" --> TOOL
+    LLM --> A["🔊 Grounded answer"]
+```
+
+| | Tier 1 | Tier 2 |
+|---|---|---|
+| Content | Resume summary, roles, skills, education, contact, recruiter FAQ | Per-company and per-project deep dives |
+| Delivery | Appended to the system prompt (`<profile>` block) | LLM calls a retrieval tool with a self-contained query |
+| Latency cost | None per turn (just prompt tokens) | One tool round trip, covered by a short spoken filler |
+| Tested by | Simulation scenarios that quote profile facts | Retrieval eval (recall@k) + deep-dive scenarios |
+
+**Grounding rules** (in `src/agent.py`): answer only from the provided content; decline, don't guess, what's missing (salary, availability, per-skill years); share only the listed contact details; never speculate about employers or their customers.
 
 ---
 
@@ -174,3 +207,8 @@ Simulations run only after merge, not on every PR push, because each run has rea
 - **Dispatch:** LiveKit assigning a worker to a room.
 - **VAD / turn detection:** voice activity detection (is someone talking?) versus end-of-turn detection (have they finished their thought?).
 - **Simulation:** an automated conversation between a simulated user and the agent, scored by an LLM judge.
+- **Context stuffing:** putting reference content directly in the prompt. Simple and fast while the content is small.
+- **RAG (retrieval-augmented generation):** searching a knowledge base for relevant passages and giving only those to the LLM.
+- **Agentic RAG:** the LLM decides when to search, by calling a retrieval tool with its own query.
+- **recall@k:** the share of test questions whose correct passage shows up in the top *k* search results.
+- **Keyterms:** words the speech-to-text model is told to expect, such as names like "Suzali" or "Veeva".
