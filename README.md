@@ -5,6 +5,8 @@
 
 A real-time **voice AI agent** for my portfolio website. Recruiters can talk to it, out loud, about my career, and it answers from my resume and other content I provide.
 
+**Concepts:** real-time voice agents (STT → LLM → TTS over WebRTC) · grounding & hallucination guardrails · simulation-based evals with LLM judges · context engineering → agentic RAG 🔜 · CI/CD with GitHub Actions
+
 This project also serves as my hands-on lab for production voice AI: real-time media (WebRTC), speech pipelines (STT → LLM → TTS), conversation testing with simulations, and a CI/CD pipeline that deploys to LiveKit Cloud.
 
 > **Status:** 🟡 In progress. The agent runs locally and is connected to LiveKit Cloud, with CI running on GitHub Actions. Production deploy waits until the agent is polished. See the [Roadmap](#roadmap).
@@ -49,7 +51,10 @@ The recruiter's browser and the Python agent both join the same **room** on Live
 - [x] **Phase 2:** Public GitHub repo, CI secrets, documentation, MIT license
 - [x] **Phase 3:** CI guardrails: protected `main` (PR + passing `ruff-check` required, squash-merge only), simulations on merge (docs-only changes skipped)
 - [x] **Phase 4:** Feature-branch practice loop: first agent change (career-assistant persona + no-hallucination guardrail), scenario-first, tested in the text debugger, then simulations, PR, and merge
-- [ ] **Phase 5:** Make it *about me*: resume-grounded answers, recruiter-focused scenarios, swap to Deepgram Nova-3 / Aura-2 + Gemini Flash-Lite
+- [ ] **Phase 5:** Make it *about me*
+  - [x] **5a.** Resume + recruiter FAQ in the prompt (tier-1 context), grounding rules, recruiter-focused scenarios ([ADR 0006](docs/decisions/0006-context-strategy.md))
+  - [ ] **5b.** Agentic RAG for deep dives: retrieval tool, hybrid BM25 + embedding search, retrieval eval (recall@k) in CI
+  - [ ] **5c.** Swap to Deepgram Nova-3 / Aura-2 + Gemini Flash-Lite, compared with simulations
 - [ ] **Phase 6:** First production deploy (`lk agent create`, `livekit.toml`) + approval-gated `deploy.yml`, then embed it on my portfolio site. *Deliberately deferred until the agent is polished ([ADR 0005](docs/decisions/0005-minimize-inference-spend.md)).*
 
 ## Run it locally
@@ -77,6 +82,7 @@ lk agent simulate text --scenarios scenarios.yaml          # conversation simula
 
 ```
 src/agent.py                 the agent: instructions, voice pipeline, session entrypoint
+src/knowledge/profile.md     career profile the agent answers from (public, no phone or address)
 scenarios.yaml               simulation scenarios (simulated user + expected behavior)
 tests/                       turn-level pytest examples
 .github/workflows/           CI: ruff.yml (lint), simulations.yml (conversation tests)

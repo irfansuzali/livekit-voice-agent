@@ -104,3 +104,20 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 **Gotchas:**
 - After a **squash merge**, `git branch -d <branch>` refuses ("not fully merged"), because GitHub created a *new* commit on `main` with the same content. Check `git diff --quiet <branch> main`, then use `git branch -D`.
 - `lk agent debugger` keeps the old code in a running session. Run `lk agent debugger restart` after every edit.
+
+---
+
+## Phase 5a: Making it about me: resume in the prompt (2026-12-03)
+
+**Did:**
+- Turned my resume into `src/knowledge/profile.md`, a public, cleaned-up version **without my phone number**, plus a recruiter FAQ: target roles, location and work style, relocation, work authorization, and what excites me.
+- The agent reads the profile once at startup and appends it to its instructions inside a `<profile>` block. Grounding rules: answer only from the profile; decline, don't guess, what's missing (salary, availability, per-skill years); share only the listed contacts.
+- Added "Veeva" to the STT keyterms.
+- Scenarios: **replaced** (not edited) the old "doesn't know Irfan's career" scenario, because its intent flipped. Added scenarios for an accurate current role with no invented Python-years, the FAQ logistics, and declining salary and phone number while offering the listed contacts.
+- Debugger checks: the Veeva history was accurate; Kubernetes (not in the profile) was declined; contact details were spoken for TTS ("irfan dot suzali at gmail dot com").
+
+**Learned:**
+- **RAG vs. prompt is a design decision, not a skill checkbox.** A 900-word profile belongs in the prompt: no retrieval hop, which matters in voice. RAG earns its place when the knowledge base outgrows the prompt, so I designed a **two-tier** strategy ([ADR 0006](decisions/0006-context-strategy.md)) and deferred tier 2 until there are deep-dive docs to retrieve and measure.
+- LiveKit documents two RAG patterns: **retrieve in `on_user_turn_completed`** (runs every turn, no extra hop) vs. **retrieval as a tool** (the LLM decides when, and rewrites follow-ups into proper queries). I'll use the tool pattern and measure the latency.
+- The model spells out acronyms ("A W S", "E T L") because of the voice output rules. That's good for TTS, and only looks odd in text mode.
+- A scenario whose *intent* changes is a **new** scenario with a new ID. Editing the old one in place would mix incompatible history under one ID.

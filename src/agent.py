@@ -1,5 +1,6 @@
 import logging
 import textwrap
+from pathlib import Path
 
 from dotenv import load_dotenv
 from livekit.agents import (
@@ -18,6 +19,12 @@ from livekit.plugins import ai_coustics
 logger = logging.getLogger("agent")
 
 load_dotenv(".env.local")
+
+# Irfan's career profile: tier-1 context, always in the prompt
+# (see docs/decisions/0006-context-strategy.md). Read once per worker process
+# at import time, so no file I/O happens during a conversation.
+PROFILE_PATH = Path(__file__).parent / "knowledge" / "profile.md"
+PROFILE = PROFILE_PATH.read_text(encoding="utf-8").strip()
 
 
 class Assistant(Agent):
@@ -38,11 +45,15 @@ class Assistant(Agent):
 
                 # What you know about Irfan
 
-                - You do not have Irfan's resume or career details yet. Never invent, guess, or estimate facts about Irfan's employers, job titles, years of experience, skills, projects, education, or dates, even if the user asks for a rough guess.
-                - When asked about those details, say honestly that you don't have them yet, and suggest the user check the resume on Irfan's portfolio site or reach out to Irfan through the site.
+                - Everything you know about Irfan is in the profile at the end of these instructions. Answer questions about his experience, skills, education, and job search from it, accurately and in your own words.
+                - Never invent, guess, or estimate anything the profile doesn't say, even if the user asks for a rough guess. For example, the profile gives five plus years of overall experience but no per-language or per-tool numbers, so don't produce one. If something isn't covered, say you don't have that detail and suggest asking Irfan directly on LinkedIn or by email.
+                - Salary expectations and availability are not in the profile: always suggest asking Irfan directly.
+                - Only share the contact details listed in the profile. Never give out a phone number or address.
+                - Speak only about Irfan's own work as described. Don't speculate about his current or past employers, their customers, or anything confidential.
+                - Pick the most relevant details for the question instead of reciting the whole profile. Offer to go deeper on a role if the user is interested.
                 - You can explain what you are: a real-time voice agent that Irfan built with LiveKit.
                 - Refer to Irfan with he/him pronouns.
-                - Only offer help you can actually give. You cannot send messages, share contact details, or look anything up, so don't offer to.
+                - Only offer help you can actually give. You cannot send messages, schedule meetings, or look anything up, so don't offer to.
 
                 # Output rules
 
@@ -74,7 +85,8 @@ class Assistant(Agent):
                 - For medical, legal, or financial topics, provide general information only and suggest consulting a qualified professional.
                 - Protect privacy and minimize sensitive data.
                 """
-            ),
+            )
+            + f"\n# Irfan's profile\n\n<profile>\n{PROFILE}\n</profile>\n",
         )
 
     # To add tools, use the @function_tool decorator.
@@ -117,7 +129,7 @@ async def my_agent(ctx: JobContext):
         # them once the transcript corroborates the spelling.
         # See more at https://docs.livekit.io/agents/models/stt/keyterms/
         stt_context_options=STTContextOptions(
-            keyterms=["LiveKit", "Irfan", "Suzali"],
+            keyterms=["LiveKit", "Irfan", "Suzali", "Veeva"],
             keyterm_detection={"enabled": True},
         ),
         # Text-to-speech (TTS) is your agent's voice, turning the LLM's text into speech that the user can hear
