@@ -201,3 +201,19 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Skip lists fail open; allow lists fail closed.** A skip list runs on anything you forgot to list (safe but expensive); an allow list skips anything you forgot to list (cheap but can miss a real change). It fits here because everything the agent loads lives in `src/`.
 - Usage isn't visible from the CLI; the **Usage and limits** page in LiveKit Cloud project settings is the source of truth.
 
+---
+
+## Visuals: the agent shows diagrams while it talks (2026-12-03)
+
+**Did:**
+- A `show_visual` tool: the LLM picks an id from a curated catalog (`src/knowledge/visuals.json`), and the agent sends it to the page over **RPC**. The page renders the matching card **inline in the transcript**, after the agent's reply. Diagrams are Mermaid, loaded on demand, and click to expand.
+- A free preview, `?demo`, that plays a scripted conversation through the real transcript component, so layout work costs no credits.
+- White theme, per my feedback; the first version showed visuals in a side panel, which I didn't like.
+
+**Learned:**
+- **Curate, don't generate.** Letting the model draw diagrams of my work risks confident mistakes in front of recruiters. A catalog keeps visuals accurate, fast, testable, and reviewed for confidentiality.
+- **The debugger found a real bug:** console mode has *no room*, so `session.room_io` raises. My tool crashed, and the model then claimed a diagram was on screen anyway. Fix: treat "no room" like "no screen" and tell the model explicitly not to mention visuals. **A tool's failure message is part of the prompt.**
+- **Docs examples vs. installed versions, again:** a participant object has no `.room`; `get_job_context().room` is the supported path. A one-line smoke test caught it.
+- Live test: three visuals took about **0.1 s** each from tool call to the page confirming.
+- **Make UI iteration free:** a scripted mode that reuses the real components let me iterate on layout without running the agent.
+
