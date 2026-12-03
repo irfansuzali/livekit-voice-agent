@@ -118,7 +118,8 @@ Each conversation runs in its **own job process** inside the worker. A crash in 
 |---|---|---|---|
 | `lk agent console` ✅ | My laptop | Only me, through mic and speakers in the terminal | Fastest smoke test, no room involved |
 | `lk agent dev` ✅ | My laptop, connected to LiveKit Cloud | Me, through the Agent Console | Real WebRTC path, auto-reload on save |
-| Production 🔜 | LiveKit Cloud (container built from [`Dockerfile`](../Dockerfile)) | Recruiters, through the portfolio site | The real thing |
+| Web page, local ✅ | My laptop: `npm run dev` in `web/` (Vite + the Worker running locally) | Me, at http://localhost:5173 | The Aura page against `lk agent dev`; `.dev.vars` sets `LIVEKIT_AGENT_DEPLOYMENT` to the dev deployment |
+| Production 🔜 | LiveKit Cloud (container built from [`Dockerfile`](../Dockerfile)) + the page on Cloudflare Workers | Recruiters, through the portfolio site | The real thing |
 
 `lk agent dev` registers under an isolated `dev-…` deployment by default, so local experiments never receive production traffic.
 
@@ -160,7 +161,9 @@ Simulations run only after merge, not on every PR push, because each run has rea
 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` (local) | `.env.local` | ❌ never (gitignored via `.env.*`) |
 | Same three values (CI) | GitHub **repository secrets** | ❌ stored encrypted by GitHub |
 | CLI project link | `lk` CLI config in my home directory | ❌ |
-| `.env.example` | Repo | ✅ names only, no values |
+| Same three values (web, local) | `web/.dev.vars` | ❌ never (gitignored via `.dev.vars*`) |
+| Same three values (web, production) | Cloudflare **Worker secrets** 🔜 | ❌ stored encrypted by Cloudflare, read only by the token Worker |
+| `.env.example`, `web/.dev.vars.example` | Repo | ✅ names only, no values |
 | `livekit.toml` | Repo 🔜 | ✅ project and agent IDs only, no secrets |
 | `src/knowledge/profile.md` | Repo | ✅ public by design: career facts, LinkedIn, email, GitHub. **No phone or address.** |
 
@@ -195,6 +198,31 @@ flowchart LR
 | Tested by | Simulation scenarios that quote profile facts | Retrieval eval in CI (`tests.yml`: recall@1 0.73, recall@3 0.86 baseline) + deep-dive scenarios |
 
 **Grounding rules** (in `src/agent.py`): answer only from the provided content; decline, don't guess, what's missing (salary, availability, per-skill years); share only the listed contact details; never speculate about employers or their customers.
+
+---
+
+## 8. Web frontend (local ✅, deploy 🔜)
+
+A one-page site in [`web/`](../web/) where visitors talk to the agent, built with LiveKit **Agents UI** (shadcn components) and hosted on **Cloudflare Workers** ([ADR 0007](decisions/0007-web-frontend-on-cloudflare.md)).
+
+```mermaid
+flowchart LR
+    subgraph CF["Cloudflare Worker (free)"]
+        ASSETS["Static page<br/>React + Aura visualizer"]
+        TOKEN["POST /api/token<br/>signs a 10-min token<br/>holds LIVEKIT_API_SECRET"]
+    end
+    B["🌐 Visitor's browser"] -->|loads| ASSETS
+    B -->|"POST /api/token"| TOKEN
+    TOKEN -->|"{server_url, participant_token}"| B
+    B <-->|"WebRTC audio + transcript"| LK["LiveKit Cloud room"]
+    LK <--> AG["Agent<br/>(dispatched by name from the token)"]
+```
+
+- **Why a token endpoint:** a token is signed with the API secret, so it can't be made in the browser. GitHub Pages can't run server code; a Cloudflare Worker can, on the same domain as the page.
+- **The client chooses nothing:** room name, identity, permissions, a 10-minute lifetime, and *which agent joins* (`livekit-voice-agent`) are all set in [`web/worker/index.ts`](../web/worker/index.ts). A stranger calling the endpoint can only start a call with this agent.
+- **Cold starts:** the page waits up to 45 s for the agent (default 20 s), since free-plan agents can take 10 to 20 s to wake.
+- **Mic errors are shown, not swallowed:** a blocked microphone gets a plain-language message.
+- 🔜 Before going public: a bot check (Cloudflare Turnstile) and rate limiting on `/api/token`, and a cap on call length, so strangers can't drain the monthly free allowance.
 
 ---
 

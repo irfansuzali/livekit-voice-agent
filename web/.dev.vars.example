@@ -1,0 +1,8 @@
+# Copy to .dev.vars (gitignored) for local `npm run dev`. In production these
+# are Cloudflare secrets set with `wrangler secret put`, never committed.
+LIVEKIT_URL=wss://<project-subdomain>.livekit.cloud
+LIVEKIT_API_KEY=
+LIVEKIT_API_SECRET=
+# Local testing only: the dev deployment name printed by `lk agent dev`.
+# Leave unset in production so dispatch targets the production deployment.
+LIVEKIT_AGENT_DEPLOYMENT=

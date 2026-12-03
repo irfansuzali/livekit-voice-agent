@@ -173,3 +173,18 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Some fixes can only be verified by a human ear.** Text simulations and the debugger never hear the TTS, so pronunciation is checked by listening in `lk agent dev`.
 - **Production logs are free eval data.** One logged query became a regression test: a hand-run version of the content-gap pipeline in issue #4.
 
+---
+
+## Web page with the Aura visualizer (2026-12-03)
+
+**Did:**
+- Built `web/`: a one-page React app (Vite, Tailwind, shadcn) with LiveKit's Agents UI **Aura** visualizer, live transcript, and mic/hang-up controls, served by a **Cloudflare Worker** that also signs tokens ([ADR 0007](decisions/0007-web-frontend-on-cloudflare.md)).
+- The token endpoint decides everything (room, identity, 10-minute TTL, which agent joins). Verified locally: `GET` → 405, `POST` → 201, and a decoded token showed one random room and dispatch locked to `livekit-voice-agent`.
+
+**Learned:**
+- **Static hosting can't keep a secret.** GitHub Pages was my first idea, but tokens must be signed server-side. A Cloudflare Worker gives me static hosting *and* a tiny server, free, on one domain.
+- **Explicit dispatch has a deployment dimension.** `lk agent dev` registers as `dev-…`, while a token dispatches to `production` by default. Locally, `.dev.vars` sets `LIVEKIT_AGENT_DEPLOYMENT` so the page reaches my dev agent.
+- **"The mic doesn't work" was three problems:** (1) my code joined without turning the mic on (the starter passes `tracks: { microphone: { enabled: true } }` to `session.start`); (2) the browser log said `NotAllowedError`, and it worked once I opened the page in Chrome (editor-embedded browsers often block the mic); (3) I misread an agent-side "dropped track" error as an SDK incompatibility and tried a workaround that broke the data channel. **Read the browser console before the server logs**, and change one thing at a time.
+- **Docs examples drift from installed versions.** The Aura docs use `audioTrack` from `useAgent()`; the installed hook calls it `microphoneTrack`. The TypeScript build caught it.
+- Free-plan agents cold-start in 10 to 20 s, longer than the client's default 20 s agent timeout allows for comfortably, so the page waits 45 s and tells the visitor the first call can be slow.
+
