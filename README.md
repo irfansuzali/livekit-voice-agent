@@ -50,7 +50,7 @@ The recruiter's browser and the Python agent both join the same **room** on Live
 - [x] **Phase 0:** Tooling (`lk`, `uv`, `gh`)
 - [x] **Phase 1:** Scaffold the agent from LiveKit's Python starter, then talk to it locally (terminal + browser Agent Console)
 - [x] **Phase 2:** Public GitHub repo, CI secrets, documentation, MIT license
-- [x] **Phase 3:** CI guardrails: protected `main` (PR + passing `ruff-check` required, squash-merge only), simulations on merge (docs-only changes skipped)
+- [x] **Phase 3:** CI guardrails: protected `main` (PR + passing `ruff-check` required, squash-merge only), simulations on merge, only when the agent can change (`src/`, scenarios, dependencies)
 - [x] **Phase 4:** Feature-branch practice loop: first agent change (career-assistant persona + no-hallucination guardrail), scenario-first, tested in the text debugger, then simulations, PR, and merge
 - [ ] **Phase 5:** Make it *about me*
   - [x] **5a.** Resume + recruiter FAQ in the prompt (tier-1 context), grounding rules, recruiter-focused scenarios ([ADR 0006](docs/decisions/0006-context-strategy.md))

@@ -135,7 +135,7 @@ flowchart LR
     PR --> LINT{"Ruff<br/>lint + format"}
     LINT -- "fail" --> B
     LINT -- "pass" --> M["Merge to main<br/>(protected branch)"]
-    M -- "docs-only change" --> SKIP["Simulations skipped"]
+    M -- "no agent change (docs, web, CI, config)" --> SKIP["Simulations skipped"]
     M -- "code / scenarios change" --> SIM{"Simulations<br/>real conversations,<br/>LLM-judged"}
     SIM -- "fail" --> FIX["Fix on a new branch"]
     SIM -- "pass" --> GATE["⏸ production environment<br/>waits for my approval"]
@@ -147,10 +147,10 @@ flowchart LR
 |---|---|---|---|
 | [`ruff.yml`](../.github/workflows/ruff.yml) | Every PR + push to `main` | Free | ✅ exists |
 | [`tests.yml`](../.github/workflows/tests.yml) | Every PR + push to `main` | Free (no LLM calls) | ✅ pytest + retrieval eval |
-| [`simulations.yml`](../.github/workflows/simulations.yml) | Push to `main` (skipped when only docs change), or manual | Uses inference credits | ✅ exists |
+| [`simulations.yml`](../.github/workflows/simulations.yml) | Push to `main` that changes `src/`, `scenarios.yaml`, or dependencies; or manual | Uses inference credits | ✅ exists |
 | `deploy.yml` | Push to `main`, gated by approval | Uses agent hosting minutes | 🔜 Phase 6 |
 
-Simulations run only after merge, not on every PR push, because each run has real model costs. Pushes that touch only Markdown, `docs/`, or `LICENSE` skip them, since those can't change how the agent behaves. See [ADR 0004](decisions/0004-ci-cd-pipeline.md) and [ADR 0005](decisions/0005-minimize-inference-spend.md).
+Simulations run only after merge, not on every PR push, because each run has real model costs. They also run only when the push changes something that can alter the agent's behavior: `src/` (code, prompts, knowledge), `scenarios.yaml`, or dependencies (`pyproject.toml`, `uv.lock`). Docs, the web page, workflows and config skip them; the **Run workflow** button covers the rare case where a CI change needs a check.
 
 ---
 

@@ -16,7 +16,7 @@ Where credits actually go during development:
 | Lint, mocked unit tests | None | Free |
 
 ## Decision
-1. **Simulations skip docs-only pushes** (`paths-ignore` for `**.md`, `docs/**`, `LICENSE`, `.github/assets/**` in `simulations.yml`). They still run when code or `scenarios.yaml` changes, and can be started by hand (`workflow_dispatch`).
+1. **Simulations run only when agent behavior can change.** ~~Originally a skip list (`paths-ignore` for docs)~~; since 2026-12-03 an allow list (`paths:` `src/**`, `scenarios.yaml`, `pyproject.toml`, `uv.lock` in `simulations.yml`). They can also be started by hand (`workflow_dispatch`).
 2. **Test in text first** with `lk agent debugger`. Use voice sessions only for things only voice can show: how it sounds, turn-taking, interruptions.
 3. **Defer the first production deploy** until the agent is resume-grounded and polished. This isn't a cost decision. The first public version should be one worth showing.
 
@@ -24,5 +24,5 @@ Where credits actually go during development:
 - ✅ Documentation work, which happens often, costs no credits.
 - ✅ The credit budget goes to the conversations that actually test behavior.
 - ⚠️ A push that mixes docs with code still triggers Simulations, which is intended.
-- ⚠️ `paths-ignore` also matches `AGENTS.md` and `CLAUDE.md`. That's fine, because they guide coding assistants and aren't loaded by the agent at runtime.
+- **Update (2026-12-03): skip list → allow list.** The skip list let workflow, config and web-page changes trigger full runs. With 11 scenarios (roughly 30 to 45 simulated turns per run) and many merges, that put the free plan's **350 text-simulation turns a month** at risk. An allow list fails the other way: a new file that *does* affect behavior outside `src/` wouldn't trigger a run. Everything the agent loads lives in `src/` today, so that risk is small. When in doubt, use **Run workflow**.
 - 🔜 Phase 6 (deploy) needs a fresh `lk agent create --region us-east` (Ashburn, Virginia, the region nearest most recruiters). A region can't be changed after creation.

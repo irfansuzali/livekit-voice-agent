@@ -188,3 +188,16 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Docs examples drift from installed versions.** The Aura docs use `audioTrack` from `useAgent()`; the installed hook calls it `microphoneTrack`. The TypeScript build caught it.
 - Free-plan agents cold-start in 10 to 20 s, longer than the client's default 20 s agent timeout allows for comfortably, so the page waits 45 s and tells the visitor the first call can be slow.
 
+---
+
+## Fix: simulations were spending turns on changes that can't affect the agent (2026-12-03)
+
+**What happened:** merging the web-page PR triggered a full 11-scenario simulation run, even though it changed nothing the agent loads. The skip list (`paths-ignore`) only covered docs, so workflow, config and `web/` edits still counted as "might change behavior".
+
+**Did:** switched `simulations.yml` to an **allow list** (`paths:` `src/**`, `scenarios.yaml`, `pyproject.toml`, `uv.lock`). Kept the manual **Run workflow** button.
+
+**Learned:**
+- **Free-tier limits shape CI design.** The Build plan includes 350 text-simulation turns a month, and each full run uses roughly 30 to 45. A busy day of merges can use most of that.
+- **Skip lists fail open; allow lists fail closed.** A skip list runs on anything you forgot to list (safe but expensive); an allow list skips anything you forgot to list (cheap but can miss a real change). It fits here because everything the agent loads lives in `src/`.
+- Usage isn't visible from the CLI; the **Usage and limits** page in LiveKit Cloud project settings is the source of truth.
+
