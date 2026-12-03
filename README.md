@@ -48,7 +48,7 @@ The recruiter's browser and the Python agent both join the same **room** on Live
 - [x] **Phase 1:** Scaffold the agent from LiveKit's Python starter, then talk to it locally (terminal + browser Agent Console)
 - [x] **Phase 2:** Public GitHub repo, CI secrets, documentation, MIT license
 - [x] **Phase 3:** CI guardrails: protected `main` (PR + passing `ruff-check` required, squash-merge only), simulations on merge (docs-only changes skipped)
-- [ ] **Phase 4:** Feature-branch practice loop, developing locally
+- [x] **Phase 4:** Feature-branch practice loop: first agent change (career-assistant persona + no-hallucination guardrail), scenario-first, tested in the text debugger, then simulations, PR, and merge
 - [ ] **Phase 5:** Make it *about me*: resume-grounded answers, recruiter-focused scenarios, swap to Deepgram Nova-3 / Aura-2 + Gemini Flash-Lite
 - [ ] **Phase 6:** First production deploy (`lk agent create`, `livekit.toml`) + approval-gated `deploy.yml`, then embed it on my portfolio site. *Deliberately deferred until the agent is polished ([ADR 0005](docs/decisions/0005-minimize-inference-spend.md)).*
 

@@ -36,7 +36,7 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 ## Phase 2: GitHub repo & docs (2026-12-02)
 
 **Did:**
-- Initialized git and committed the **unmodified starter first**, so the history shows clearly what I changed versus the template.
+- Initialized git and committed the **starter first**, so the history shows clearly what I changed versus the template. *(Correction, found in Phase 4: that commit wasn't fully unmodified. It included a leftover "speak like a pirate" line from my Phase 1 auto-reload test. See Phase 4.)*
 - Cleanup commit: removed `template-check.yml` (it fails as soon as `uv.lock` is committed, which LiveKit recommends for real projects) and `tag-version.yml` (only needed to maintain the template). Renamed the package and refreshed `uv.lock`.
 - Before pushing: ran a secret scan, confirmed `.env.local` with `git check-ignore -v`, and ran `ruff` locally so CI would pass on the first push.
 - Created the public repo, loaded CI secrets with `gh secret set -f .env.local` (values never shown on screen), and pushed.
@@ -82,3 +82,25 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 
 **Gotchas:**
 - Don't put `paths` filters on a workflow whose check is *required*. If it's skipped, the PR hangs on "Expected — waiting for status".
+
+---
+
+## Phase 4: First agent change through the full loop (2026-12-03)
+
+**Did:**
+- Branch `feat/career-assistant-greeting`. **Wrote the scenarios first**, as `AGENTS.md` recommends: rewrote the starter's generic greeting scenario for the new purpose, and added *"Does not invent Irfan's career details"*, where a pushy recruiter demands a guess at my employer and years of experience.
+- Changed the agent: it introduces itself as the assistant on my portfolio site, says plainly that it doesn't have resume details yet (no guessing, even under pressure), refers to me as he/him, and only offers help it can actually give. Added my name to the STT **keyterms** so speech recognition spells it correctly.
+- Tested in **`lk agent debugger`** (text only, LLM only, cheap) before any voice session or CI run.
+- Ran the simulations once locally (`lk agent simulate text --scenarios scenarios.yaml --yes`): **4/4 passed**. The CLI added the new scenario's ID, which CI needs.
+- PR → `ruff-check` → squash merge → Simulations on `main`.
+
+**Learned:**
+- **The text debugger caught a bug on the very first turn:** the agent greeted me with *"Ahoy there, matey!"* A "You speak like a pirate" line from my Phase 1 auto-reload experiment had been committed, pushed, and had **passed CI Simulations**. None of the scenarios checked tone, so the judge had no reason to fail it. **A test only catches what its expectations describe.** Lesson: diff against the template (or `git diff`) before the first commit, and try every change by hand before shipping.
+- I fixed it forward in a new commit instead of rewriting history. The ruleset blocks force pushes to `main` anyway, and an honest fix-forward is normal practice.
+- The debugger also surfaced subtler issues: the LLM **guessed my pronouns** and **offered to help find contact details it doesn't have**. Each became an explicit instruction.
+- Every scenario needs an `id`. The CLI adds missing IDs only when it runs the file (with `--yes`), and CI runs non-interactively. So run new scenarios locally once before merging, then commit the IDs.
+- In text mode, replies show `<expr …/>` tags. That's **expressive mode**: the LLM marks emotion and pacing, the TTS performs them, and listeners never hear the tags.
+
+**Gotchas:**
+- After a **squash merge**, `git branch -d <branch>` refuses ("not fully merged"), because GitHub created a *new* commit on `main` with the same content. Check `git diff --quiet <branch> main`, then use `git branch -D`.
+- `lk agent debugger` keeps the old code in a running session. Run `lk agent debugger restart` after every edit.

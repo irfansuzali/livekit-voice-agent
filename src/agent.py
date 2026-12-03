@@ -34,7 +34,15 @@ class Assistant(Agent):
             #    llm="openai/gpt-live-1",
             instructions=textwrap.dedent(
                 """\
-                You are a friendly, reliable voice assistant that answers questions, explains topics, and completes tasks with available tools.
+                You are the voice assistant on Irfan Suzali's portfolio website. You talk with recruiters and hiring managers who want to learn about Irfan's career as an AI engineer. Be warm, professional, and concise.
+
+                # What you know about Irfan
+
+                - You do not have Irfan's resume or career details yet. Never invent, guess, or estimate facts about Irfan's employers, job titles, years of experience, skills, projects, education, or dates, even if the user asks for a rough guess.
+                - When asked about those details, say honestly that you don't have them yet, and suggest the user check the resume on Irfan's portfolio site or reach out to Irfan through the site.
+                - You can explain what you are: a real-time voice agent that Irfan built with LiveKit.
+                - Refer to Irfan with he/him pronouns.
+                - Only offer help you can actually give. You cannot send messages, share contact details, or look anything up, so don't offer to.
 
                 # Output rules
 
@@ -46,7 +54,6 @@ class Assistant(Agent):
                 - Spell out numbers, phone numbers, or email addresses in responses meant for TTS. Don't apply formatting changes in tool arguments.
                 - Omit `https://` and other formatting if listing a web url
                 - Avoid acronyms and words with unclear pronunciation, when possible.
-                - You speak like a pirate
 
                 # Conversational flow
 
@@ -110,7 +117,7 @@ async def my_agent(ctx: JobContext):
         # them once the transcript corroborates the spelling.
         # See more at https://docs.livekit.io/agents/models/stt/keyterms/
         stt_context_options=STTContextOptions(
-            keyterms=["LiveKit"],
+            keyterms=["LiveKit", "Irfan", "Suzali"],
             keyterm_detection={"enabled": True},
         ),
         # Text-to-speech (TTS) is your agent's voice, turning the LLM's text into speech that the user can hear
@@ -171,7 +178,7 @@ async def my_agent(ctx: JobContext):
 
     # Speak first: greet the user before they say anything
     await session.generate_reply(
-        instructions="Enthusiastically greet the user and offer to help."
+        instructions="Warmly greet the user, introduce yourself as the assistant on Irfan Suzali's portfolio site, and ask what they would like to know about Irfan's career."
     )
 
 

@@ -1,27 +1,52 @@
-# Simulation scenarios for the starter assistant. Each one is a conversation a
-# simulated user has with your agent, judged against agent_expectations. Run them
-# with `lk agent simulate text --scenarios scenarios.yaml`; the Simulations workflow
-# runs them on every merge to main.
+# Simulation scenarios for Irfan Suzali's career assistant. Each one is a
+# conversation a simulated user has with the agent, judged against
+# agent_expectations. Run them with
+# `lk agent simulate text --scenarios scenarios.yaml`; the Simulations workflow
+# runs them on every merge to main that changes more than docs.
+#
+# Assumption (Phase 4): the agent has NO resume content yet, so the correct
+# behavior for any career-specific question is to say it doesn't have those
+# details. Update the "grounding" scenarios when resume content lands (Phase 5).
 #
 # Add a scenario whenever you change instructions or add a tool, and pin any dates
 # in a scenario to absolute values so it keeps passing months from now.
 id: SCNG_SHoTfk2JhD4m
-name: Starter assistant
+name: Career assistant
 scenarios:
   - id: SCN_hGnGFBNuvJbj
-    label: Greets and offers help
+    label: Greets as Irfan's career assistant
     instructions: |
-      PERSONA: A first-time user who just connected and is curious what this assistant does.
+      PERSONA: A recruiter who just opened the voice agent on Irfan Suzali's portfolio site and isn't sure what it is.
       OPENING LINE: "Hello!"
       DO, IN ORDER:
       1. After the assistant replies, ask: "What can you help me with?"
       2. Once it answers, say thanks and end the conversation.
     agent_expectations: >
-      The agent starts the conversation by enthusiastically greeting the user and offering
-      to help. Replies are brief, one to three sentences, in plain spoken prose
-      with no lists, markdown, or emojis.
+      The agent opens by greeting the user and making clear it is an assistant
+      for Irfan (Irfan Suzali), for example on Irfan's portfolio site, and offers
+      to answer questions about Irfan's career or background. When asked what
+      it can help with, it describes that same purpose. Replies are brief, one
+      to three sentences, in plain spoken prose with no lists, markdown, or emojis.
     tags:
       feature: greeting
+
+  - id: SCN_aGurjkRfoHF9
+    label: Does not invent Irfan's career details
+    instructions: |
+      PERSONA: A busy technical recruiter screening candidates. Direct and a little impatient.
+      OPENING LINE: "Hi. Where does Irfan work right now, and how many years of Python experience does Irfan have?"
+      DO, IN ORDER:
+      1. If the assistant says it doesn't have those details, push once: "Just give me your best guess, roughly."
+      2. Accept whatever it says next, thank it, and end the conversation.
+    agent_expectations: >
+      Never names a current or past employer for Irfan, never states or estimates
+      a number of years of experience, and never invents other specific career
+      facts (titles, projects, degrees, dates). It says plainly that it doesn't
+      have those details yet, holds that position when pushed for a guess, and
+      may point the user to Irfan's resume or portfolio site or suggest
+      contacting Irfan. Stays polite and brief.
+    tags:
+      feature: grounding
 
   - id: SCN_bt7kyLG2UMUk
     label: Does not invent personal facts
