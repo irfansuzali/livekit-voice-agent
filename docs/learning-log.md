@@ -121,3 +121,20 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - LiveKit documents two RAG patterns: **retrieve in `on_user_turn_completed`** (runs every turn, no extra hop) vs. **retrieval as a tool** (the LLM decides when, and rewrites follow-ups into proper queries). I'll use the tool pattern and measure the latency.
 - The model spells out acronyms ("A W S", "E T L") because of the voice output rules. That's good for TTS, and only looks odd in text mode.
 - A scenario whose *intent* changes is a **new** scenario with a new ID. Editing the old one in place would mix incompatible history under one ID.
+
+---
+
+## Phase 5b: Agentic RAG, keyword baseline (2026-12-03)
+
+**Did:**
+- Researched both companies from public sources, then wrote a 42-question questionnaire. I answered it in a **private, git-excluded `drafts/` folder** (`.git/info/exclude`), and only sanitized versions became public docs. Removed for now: deal amounts, competitor names, and a customer-churn story (fine for an interview, wrong for a public agent at my current employer).
+- Turned the answers into three deep-dive docs (`attention.md`, `veeva.md`, `voice-agent-project.md`), one `##` section per topic.
+- Wrote BM25 myself (`src/retrieval.py`, no dependencies) and a `search_career_knowledge` tool. It has a no-hit threshold, a delayed spoken status update, and structured `knowledge_search` logs for the future content-gap pipeline (issue #4).
+- Built a **retrieval eval**: 22 recruiter-style questions → expected chunk. Baseline: **recall@1 0.73, recall@3 0.86**. It runs free in CI (`tests.yml`).
+
+**Learned:**
+- **Write eval questions the way users talk, not the way the docs are titled.** Otherwise keyword search looks better than it is.
+- **The eval predicted a real failure before any user hit it.** "How did he handle pipeline failures at Veeva?" missed the right chunk in the eval *and* in the debugger ("failures" vs. "failed"). The hallucination guardrail held: the agent said the notes didn't cover it instead of inventing an answer. I left the miss in place as the baseline that embeddings have to beat, rather than tuning docs to the test.
+- **Agentic retrieval needs the right trigger.** On "what else did he build there?" the model first answered from the profile without searching. Adding "call it for 'what else' and more depth, even if you already searched" to both the instructions *and* the tool description fixed it, and the model rewrote "there" into "…at Attention".
+- The tool description is part of the prompt. The model reads it to decide when to call the tool.
+- **More knowledge changed unrelated behavior.** In the local simulations, the oldest scenario ("Greets as Irfan's career assistant") **failed**: with deep-dive notes available, the agent answered "what can you help with?" with a four-sentence spoken list. The judge also flagged the agent reopening conversations after "thanks". Two instruction lines fixed both: answer capability questions in one or two sentences with at most two examples, and close in one sentence when the user is done. I re-verified with **only the failed scenario** (1 conversation, from a temporary file with the same ID) to save credits. The full set runs in CI after merge.

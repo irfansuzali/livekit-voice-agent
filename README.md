@@ -1,11 +1,12 @@
 # livekit-voice-agent
 
 [![Ruff](https://github.com/irfansuzali/livekit-voice-agent/actions/workflows/ruff.yml/badge.svg)](https://github.com/irfansuzali/livekit-voice-agent/actions/workflows/ruff.yml)
+[![Tests](https://github.com/irfansuzali/livekit-voice-agent/actions/workflows/tests.yml/badge.svg)](https://github.com/irfansuzali/livekit-voice-agent/actions/workflows/tests.yml)
 [![Simulations](https://github.com/irfansuzali/livekit-voice-agent/actions/workflows/simulations.yml/badge.svg)](https://github.com/irfansuzali/livekit-voice-agent/actions/workflows/simulations.yml)
 
 A real-time **voice AI agent** for my portfolio website. Recruiters can talk to it, out loud, about my career, and it answers from my resume and other content I provide.
 
-**Concepts:** real-time voice agents (STT → LLM → TTS over WebRTC) · grounding & hallucination guardrails · simulation-based evals with LLM judges · context engineering → agentic RAG 🔜 · CI/CD with GitHub Actions
+**Concepts:** real-time voice agents (STT → LLM → TTS over WebRTC) · grounding & hallucination guardrails · simulation-based evals with LLM judges · context engineering & agentic RAG · CI/CD with GitHub Actions
 
 This project also serves as my hands-on lab for production voice AI: real-time media (WebRTC), speech pipelines (STT → LLM → TTS), conversation testing with simulations, and a CI/CD pipeline that deploys to LiveKit Cloud.
 
@@ -53,7 +54,8 @@ The recruiter's browser and the Python agent both join the same **room** on Live
 - [x] **Phase 4:** Feature-branch practice loop: first agent change (career-assistant persona + no-hallucination guardrail), scenario-first, tested in the text debugger, then simulations, PR, and merge
 - [ ] **Phase 5:** Make it *about me*
   - [x] **5a.** Resume + recruiter FAQ in the prompt (tier-1 context), grounding rules, recruiter-focused scenarios ([ADR 0006](docs/decisions/0006-context-strategy.md))
-  - [ ] **5b.** Agentic RAG for deep dives: retrieval tool, hybrid BM25 + embedding search, retrieval eval (recall@k) in CI
+  - [x] **5b.** Agentic RAG for deep dives: `search_career_knowledge` tool, BM25 baseline, retrieval eval in CI (recall@3 0.86)
+  - [ ] **5b+.** Hybrid search (BM25 + embeddings), measured against the baseline
   - [ ] **5c.** Swap to Deepgram Nova-3 / Aura-2 + Gemini Flash-Lite, compared with simulations
 - [ ] **Phase 6:** First production deploy (`lk agent create`, `livekit.toml`) + approval-gated `deploy.yml`, then embed it on my portfolio site. *Deliberately deferred until the agent is polished ([ADR 0005](docs/decisions/0005-minimize-inference-spend.md)).*
 
@@ -83,9 +85,11 @@ lk agent simulate text --scenarios scenarios.yaml          # conversation simula
 ```
 src/agent.py                 the agent: instructions, voice pipeline, session entrypoint
 src/knowledge/profile.md     career profile the agent answers from (public, no phone or address)
+src/knowledge/deep-dives/    per-company / per-project notes, searched on demand (tier 2)
+src/retrieval.py             chunking + BM25 search over the deep dives
 scenarios.yaml               simulation scenarios (simulated user + expected behavior)
 tests/                       turn-level pytest examples
-.github/workflows/           CI: ruff.yml (lint), simulations.yml (conversation tests)
+.github/workflows/           CI: ruff.yml (lint), tests.yml (pytest + retrieval eval), simulations.yml (conversation tests)
 docs/                        architecture, decision records, learning log
 AGENTS.md                    guidance for AI coding agents working on this repo
 Dockerfile                   container image LiveKit Cloud builds on deploy
