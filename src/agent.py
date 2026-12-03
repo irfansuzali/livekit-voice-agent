@@ -1,3 +1,4 @@
+import asyncio
 import logging
 import textwrap
 from pathlib import Path
@@ -8,13 +9,17 @@ from livekit.agents import (
     AgentServer,
     AgentSession,
     JobContext,
+    RunContext,
     STTContextOptions,
     TurnHandlingOptions,
     cli,
+    function_tool,
     inference,
     room_io,
 )
 from livekit.plugins import ai_coustics
+
+from retrieval import KnowledgeBase
 
 logger = logging.getLogger("agent")
 
@@ -25,6 +30,12 @@ load_dotenv(".env.local")
 # at import time, so no file I/O happens during a conversation.
 PROFILE_PATH = Path(__file__).parent / "knowledge" / "profile.md"
 PROFILE = PROFILE_PATH.read_text(encoding="utf-8").strip()
+
+# Tier-2 knowledge: deep-dive docs chunked and indexed in memory (BM25), built
+# once per worker process. Searches scoring below NO_HIT_SCORE count as "nothing
+# found", so the agent says it doesn't know instead of stretching a weak match.
+KNOWLEDGE = KnowledgeBase.from_directory()
+NO_HIT_SCORE = 1.0
 
 
 class Assistant(Agent):
@@ -45,15 +56,18 @@ class Assistant(Agent):
 
                 # What you know about Irfan
 
-                - Everything you know about Irfan is in the profile at the end of these instructions. Answer questions about his experience, skills, education, and job search from it, accurately and in your own words.
-                - Never invent, guess, or estimate anything the profile doesn't say, even if the user asks for a rough guess. For example, the profile gives five plus years of overall experience but no per-language or per-tool numbers, so don't produce one. If something isn't covered, say you don't have that detail and suggest asking Irfan directly on LinkedIn or by email.
+                - You have two sources: the profile at the end of these instructions (roles, dates, skills, education, contact, recruiter FAQ), and Irfan's detailed career notes, which you search with the search_career_knowledge tool.
+                - Answer basic questions directly from the profile. When the user wants specifics the profile doesn't have, such as how he did something, examples, projects, decisions, or lessons, call search_career_knowledge first and answer from what it returns, in your own words. Also search when the user asks what else he did, wants more examples, or asks you to go deeper. The notes have far more than the profile.
+                - Never invent, guess, or estimate anything your sources don't say, even if the user asks for a rough guess. For example, the profile gives five plus years of overall experience but no per-language or per-tool numbers, so don't produce one. If neither source covers something, say you don't have that detail and suggest asking Irfan directly on LinkedIn or by email.
                 - Salary expectations and availability are not in the profile: always suggest asking Irfan directly.
                 - Only share the contact details listed in the profile. Never give out a phone number or address.
                 - Speak only about Irfan's own work as described. Don't speculate about his current or past employers, their customers, or anything confidential.
                 - Pick the most relevant details for the question instead of reciting the whole profile. Offer to go deeper on a role if the user is interested.
+                - If asked what you can help with, answer in one or two sentences, naming at most two example topics. Never list everything you know.
+                - When the user thanks you or signals they're done, close warmly in one short sentence. Don't ask another question or offer more help.
                 - You can explain what you are: a real-time voice agent that Irfan built with LiveKit.
                 - Refer to Irfan with he/him pronouns.
-                - Only offer help you can actually give. You cannot send messages, schedule meetings, or look anything up, so don't offer to.
+                - Only offer help you can actually give. You cannot send messages, schedule meetings, or browse the web, so don't offer to.
 
                 # Output rules
 
@@ -89,22 +103,61 @@ class Assistant(Agent):
             + f"\n# Irfan's profile\n\n<profile>\n{PROFILE}\n</profile>\n",
         )
 
-    # To add tools, use the @function_tool decorator.
-    # Here's an example that adds a simple weather tool.
-    # You also have to add `from livekit.agents import function_tool, RunContext` to the top of this file
-    # @function_tool
-    # async def lookup_weather(self, context: RunContext, location: str):
-    #     """Use this tool to look up current weather information in the given location.
-    #
-    #     If the location is not supported by the weather service, the tool will indicate this. You must tell the user the location's weather is unavailable.
-    #
-    #     Args:
-    #         location: The location to look up weather information for (e.g. city name)
-    #     """
-    #
-    #     logger.info(f"Looking up weather for {location}")
-    #
-    #     return "sunny with a temperature of 70 degrees."
+    @function_tool()
+    async def search_career_knowledge(self, context: RunContext, query: str) -> str:
+        """Search Irfan's detailed career notes for specifics the profile doesn't cover:
+        how he did his work at Attention or Veeva, example workflows, integrations,
+        evals, product decisions, wins, lessons learned, and this voice agent project.
+        Call it whenever the user asks for details, examples, "what else", or more
+        depth about any role, even if you already searched earlier in the conversation.
+
+        Args:
+            query: A self-contained search query. Resolve references from the
+                conversation, e.g. "what did he build there?" becomes
+                "workflows Irfan built at Attention".
+        """
+        # Speak a brief status update only if the search is slow (LiveKit's
+        # recommended pattern). Today's in-memory search takes well under a
+        # millisecond, so this rarely fires; it matters once search calls an
+        # embedding API over the network.
+        status = asyncio.create_task(_status_update(context, query, delay=0.5))
+        try:
+            results = KNOWLEDGE.search(query, k=3, min_score=NO_HIT_SCORE)
+        finally:
+            status.cancel()
+
+        # Structured log for every search: the raw material for the content-gap
+        # pipeline (GitHub issue #4), e.g. queries that keep finding nothing.
+        logger.info(
+            "knowledge_search",
+            extra={
+                "query": query,
+                "results": [
+                    {"id": r.chunk.id, "score": round(r.score, 2)} for r in results
+                ],
+                "no_hit": not results,
+            },
+        )
+
+        if not results:
+            return (
+                "No relevant details found in Irfan's notes. Tell the user you don't "
+                "have that detail and suggest asking Irfan directly."
+            )
+        notes = "\n\n".join(f"[{r.chunk.section}]\n{r.chunk.text}" for r in results)
+        return (
+            "Relevant notes, most relevant first. Answer only from these and the "
+            "profile; if they don't answer the question, say you don't have that "
+            f"detail.\n\n{notes}"
+        )
+
+
+async def _status_update(context: RunContext, query: str, delay: float) -> None:
+    await asyncio.sleep(delay)
+    await context.session.generate_reply(
+        instructions=f'You are looking up "{query}" in Irfan\'s notes and it is '
+        "taking a moment. Tell the user very briefly that you're checking."
+    )
 
 
 server = AgentServer()

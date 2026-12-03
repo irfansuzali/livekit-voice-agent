@@ -144,6 +144,7 @@ flowchart LR
 | Workflow | Trigger | Cost | Status |
 |---|---|---|---|
 | [`ruff.yml`](../.github/workflows/ruff.yml) | Every PR + push to `main` | Free | ✅ exists |
+| [`tests.yml`](../.github/workflows/tests.yml) | Every PR + push to `main` | Free (no LLM calls) | ✅ pytest + retrieval eval |
 | [`simulations.yml`](../.github/workflows/simulations.yml) | Push to `main` (skipped when only docs change), or manual | Uses inference credits | ✅ exists |
 | `deploy.yml` | Push to `main`, gated by approval | Uses agent hosting minutes | 🔜 Phase 6 |
 
@@ -164,7 +165,7 @@ Simulations run only after merge, not on every PR push, because each run has rea
 
 ---
 
-## 7. Knowledge & context strategy (tier 1 ✅, tier 2 🔜)
+## 7. Knowledge & context strategy (tier 1 ✅, tier 2 ✅ BM25 baseline, embeddings 🔜)
 
 How the agent knows about my career, and how that scales as the knowledge base grows. Full reasoning: [ADR 0006](decisions/0006-context-strategy.md).
 
@@ -174,9 +175,9 @@ flowchart LR
     subgraph T1["Tier 1: always in the prompt ✅"]
         P["src/knowledge/profile.md<br/>roles · dates · skills · FAQ · contact"]
     end
-    subgraph T2["Tier 2: retrieved on demand 🔜"]
+    subgraph T2["Tier 2: retrieved on demand ✅"]
         TOOL["tool: search_career_knowledge(query)"]
-        IDX["In-memory hybrid index<br/>BM25 + embeddings<br/>built at startup"]
+        IDX["In-memory index<br/>BM25 ✅ · embeddings 🔜<br/>built at startup"]
         DOCS["Deep-dive docs<br/>per company / project"]
         TOOL --> IDX --> DOCS
     end
@@ -190,7 +191,7 @@ flowchart LR
 | Content | Resume summary, roles, skills, education, contact, recruiter FAQ | Per-company and per-project deep dives |
 | Delivery | Appended to the system prompt (`<profile>` block) | LLM calls a retrieval tool with a self-contained query |
 | Latency cost | None per turn (just prompt tokens) | One tool round trip, covered by a short spoken filler |
-| Tested by | Simulation scenarios that quote profile facts | Retrieval eval (recall@k) + deep-dive scenarios |
+| Tested by | Simulation scenarios that quote profile facts | Retrieval eval in CI (`tests.yml`: recall@1 0.73, recall@3 0.86 baseline) + deep-dive scenarios |
 
 **Grounding rules** (in `src/agent.py`): answer only from the provided content; decline, don't guess, what's missing (salary, availability, per-skill years); share only the listed contact details; never speculate about employers or their customers.
 
