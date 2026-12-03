@@ -70,9 +70,10 @@ flowchart LR
 | Stage | What it does | Notes |
 |---|---|---|
 | Noise cancellation | Removes background voices and noise before transcription | Model files downloaded locally (`download-files`) |
-| STT (the "ears") | Streams audio → text | Keyterms bias recognition toward names like "LiveKit". Later, my name and employers' names. |
+| STT (the "ears") | Streams audio → text | Keyterms bias recognition toward "LiveKit", "Irfan", "Suzali" and "Veeva" |
 | Turn detector | Decides when the user has *finished* their thought | Uses the words and how they're said (pitch, pace), not just silence |
 | LLM (the "brain") | Decides what to say | Voice-specific output rules: short, plain spoken text, no markdown |
+| Text transforms | Rewrite the LLM's text just before TTS | Strip markdown and emoji, then respell names phonetically ("Irfan" → "Eer-fahn") so the voice says them right. Transcripts keep the real spelling. |
 | TTS (the "voice") | Text → audio | **Expressive mode** lets the LLM add delivery tags (emotion, pacing) that the TTS performs |
 
 **Latency tricks already enabled:**

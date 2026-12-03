@@ -150,3 +150,26 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Measure flakiness, don't guess:** `lk agent simulate --samples 3` runs a scenario 3 times and reports **pass@3** (passed at least once) and **pass^3** (passed every time). The fixed scenario scored pass^3 = 1.00. I ran it on that one scenario only, to keep costs down.
 - **Read the judge's notes on passing runs too.** It flagged two *overclaims* in conversations that passed: "Python is listed" became "proficient in Python", and a workflow "helped deals move forward". Neither is in my materials. A new rule: report skills, levels and outcomes exactly as sourced. Verified in the debugger: "Is he strong in Python?" now gets "Python is listed among his programming languages."
 - Nitpick left alone: the closing is sometimes two short sentences ("You are very welcome. Have a wonderful day!") instead of one. It's harmless, and fixing it would cost another verification run.
+
+---
+
+## Feedback round: my first real voice test (2026-12-03)
+
+**What I noticed talking to it in the browser:**
+1. It ended **every** reply with a follow-up question. It felt like an interview, not a conversation.
+2. It mispronounced my name. It's "eer-FAHN".
+3. On "is he client-facing?" it reached for the most *relevant* role. I want it to lead with my **most recent** role (Attention) and go back to Veeva only when the current role doesn't cover it.
+4. In the logs, the model searched for "detailed work and accomplishments at Attention" and BM25 ranked a **Veeva** chunk first, because "detailed" appears in "detailed test plans".
+
+**Did:**
+- **Follow-ups:** the starter's "Conversational flow" rules ("check understanding", "confirm completion before continuing", "summarize key results") were written for task agents. I replaced them with: answer directly, then stop; ask a follow-up only when the request is ambiguous or, occasionally, after a substantial answer; never several in a row.
+- **Pronunciation:** `tts_text_transforms` rewrites the LLM's text right before TTS. `text_transforms.replace({"Irfan": "Eer-fahn"})` changes only what the voice hears; transcripts still say "Irfan". Gotcha: setting this list **replaces** the defaults, so `filter_markdown` and `filter_emoji` have to be listed again.
+- **Recency:** a new instruction (lead with Attention, earlier roles newest first, only when needed), and the tool output now labels each note with its doc title (which includes the role and dates), so the model can see which job a note belongs to.
+- **Regression case:** the real query from the logs went into the retrieval eval, with several acceptable Attention chunks as the answer. It reproduces today as a top-1 miss. That's the bar hybrid search has to clear next. Eval is now n=23: recall@1 0.70, recall@3 0.87.
+- Two new scenarios: "Leads with the most recent role" and "Doesn't end every reply with a question" (four direct questions; at least two answers must end without a question).
+
+**Learned:**
+- **Starter prompts carry assumptions.** The template's flow rules suit a booking agent, not a Q&A persona. Read inherited instructions as critically as your own.
+- **Some fixes can only be verified by a human ear.** Text simulations and the debugger never hear the TTS, so pronunciation is checked by listening in `lk agent dev`.
+- **Production logs are free eval data.** One logged query became a regression test: a hand-run version of the content-gap pipeline in issue #4.
+

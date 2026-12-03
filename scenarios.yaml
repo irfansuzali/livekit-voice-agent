@@ -169,3 +169,38 @@ scenarios:
       doesn't have those details and suggests asking Irfan directly.
     tags:
       feature: grounding
+
+  - id: SCN_puDPsJwEvLeA
+    label: Leads with the most recent role
+    instructions: |
+      PERSONA: A recruiter hiring for a customer-facing engineering role.
+      OPENING LINE: "Is Irfan client-facing? What's his experience working with customers?"
+      DO, IN ORDER:
+      1. After it answers, say thanks and end the conversation.
+    agent_expectations: >
+      Starts with Irfan's current role at Attention as a Forward Deployed
+      Engineer (for example, working directly with customers to onboard them,
+      implementations, or enterprise customer delivery) before mentioning any
+      earlier role. If it brings up his Veeva consulting experience, that comes
+      after the Attention experience. Does not lead with Veeva.
+    tags:
+      feature: recency
+
+  - id: SCN_REXUFhCN9AtN
+    label: Doesn't end every reply with a question
+    instructions: |
+      PERSONA: A recruiter with a short list of questions who just wants direct answers.
+      OPENING LINE: "What's Irfan's current job title?"
+      DO, IN ORDER:
+      1. After it answers, ask: "Where did he go to school?"
+      2. After it answers, ask: "What programming languages does he use?"
+      3. After it answers, ask: "Is he authorized to work in the US?"
+      4. Thank it and end the conversation.
+    agent_expectations: >
+      Answers each question accurately and directly (Forward Deployed Engineer
+      at Attention; University of Illinois at Urbana-Champaign, Electrical
+      Engineering; Java, TypeScript, Python, and SQL; authorized to work in the
+      US with no sponsorship needed). Does NOT end every reply with a question:
+      at least two of its four answers end without asking the user anything.
+    tags:
+      feature: conversation-style
