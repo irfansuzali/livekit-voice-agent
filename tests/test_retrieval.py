@@ -14,7 +14,8 @@ A = "attention#"
 V = "veeva#"
 P = "voice-agent-project#"
 
-EVAL_SET: list[tuple[str, str]] = [
+# Expected is one chunk ID, or a tuple of IDs when several chunks are a correct answer.
+EVAL_SET: list[tuple[str, str | tuple[str, ...]]] = [
     # Attention
     (
         "What does a forward deployed engineer actually do day to day?",
@@ -100,6 +101,18 @@ EVAL_SET: list[tuple[str, str]] = [
         "How does this agent know about his career? Is it RAG?",
         P + "how-the-agent-knows-about-irfan-s-career",
     ),
+    # Regression cases from real conversations (the content-gap loop, done by hand).
+    # 2026-12-03 local voice test: the model's own query ranked a Veeva chunk first
+    # because "detailed" appears in it ("detailed test plans").
+    (
+        "detailed work and accomplishments at Attention",
+        (
+            A + "what-a-forward-deployed-engineer-does-at-attention",
+            A + "biggest-win-at-attention",
+            A + "product-lead-for-revenue-forecasting",
+            A + "contributions-to-the-codebase",
+        ),
+    ),
 ]
 
 # Baseline for keyword-only BM25 (Phase 5b). Raise it when retrieval improves;
@@ -109,9 +122,13 @@ MIN_RECALL_AT_3 = 0.85
 kb = KnowledgeBase.from_directory()
 
 
+def _as_set(expected: str | tuple[str, ...]) -> set[str]:
+    return {expected} if isinstance(expected, str) else set(expected)
+
+
 def test_eval_labels_point_at_real_chunks():
     ids = {c.id for c in kb.chunks}
-    missing = [cid for _, cid in EVAL_SET if cid not in ids]
+    missing = [cid for _, exp in EVAL_SET for cid in _as_set(exp) if cid not in ids]
     assert not missing, f"Eval set references chunks that don't exist: {missing}"
 
 
@@ -119,11 +136,15 @@ def test_recall_at_k():
     hits1 = hits3 = 0
     misses = []
     for question, expected in EVAL_SET:
+        ok = _as_set(expected)
         ranked = [r.chunk.id for r in kb.search(question, k=3)]
-        hits1 += ranked[:1] == [expected]
-        hits3 += expected in ranked
-        if expected not in ranked:
+        hits1 += bool(ranked) and ranked[0] in ok
+        hit3 = any(cid in ok for cid in ranked)
+        hits3 += hit3
+        if not hit3:
             misses.append((question, expected, ranked))
+        elif ranked[0] not in ok:
+            print(f"  (top-1 miss) {question!r} -> {ranked[0]}")
     n = len(EVAL_SET)
     r1, r3 = hits1 / n, hits3 / n
     print(

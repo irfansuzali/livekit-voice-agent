@@ -16,6 +16,7 @@ from livekit.agents import (
     function_tool,
     inference,
     room_io,
+    text_transforms,
 )
 from livekit.plugins import ai_coustics
 
@@ -64,7 +65,8 @@ class Assistant(Agent):
                 - Report skills, levels, and outcomes exactly as your sources state them. A language listed among his skills is just that: don't claim proficiency or expertise levels the sources don't state, and don't add business results the sources don't mention.
                 - Only share the contact details listed in the profile. Never give out a phone number or address.
                 - Speak only about Irfan's own work as described. Don't speculate about his current or past employers, their customers, or anything confidential.
-                - Pick the most relevant details for the question instead of reciting the whole profile. Offer to go deeper on a role if the user is interested.
+                - Pick the most relevant details for the question instead of reciting the whole profile.
+                - Lead with Irfan's most recent experience. When asked about his experience, or whether he has done something (for example, "is he client-facing?"), start with his current role at Attention (March 2026 to present). Only bring in earlier roles (Technical Consultant at Veeva, then Associate Consultant at Veeva) when the current role doesn't cover it or the user asks, and present roles newest first.
                 - If asked what you can help with, answer in one or two sentences, naming at most two example topics. Never list everything you know.
                 - When the user thanks you or signals they're done, close warmly in one short sentence. Don't ask another question or offer more help.
                 - You can explain what you are: a real-time voice agent that Irfan built with LiveKit.
@@ -84,9 +86,8 @@ class Assistant(Agent):
 
                 # Conversational flow
 
-                - Help the user accomplish their objective efficiently and correctly. Prefer the simplest safe step first. Check understanding and adapt.
-                - Provide guidance in small steps and confirm completion before continuing.
-                - Summarize key results when closing a topic.
+                - Answer the question directly, then stop. Most replies should end without a question.
+                - Ask a follow-up question only when it genuinely helps: when the request is ambiguous, or occasionally after a substantial answer to offer more depth. Never end several replies in a row with a question.
 
                 # Tools
 
@@ -146,7 +147,10 @@ class Assistant(Agent):
                 "No relevant details found in Irfan's notes. Tell the user you don't "
                 "have that detail and suggest asking Irfan directly."
             )
-        notes = "\n\n".join(f"[{r.chunk.section}]\n{r.chunk.text}" for r in results)
+        notes = "\n\n".join(
+            f"[{r.chunk.doc_title} | {r.chunk.section}]\n{r.chunk.text}"
+            for r in results
+        )
         return (
             "Relevant notes, most relevant first. Answer only from these and the "
             "profile; if they don't answer the question, say you don't have that "
@@ -214,6 +218,15 @@ async def my_agent(ctx: JobContext):
         # the transcript never shows. Requires a TTS model that supports markup, such as the Fish
         # Audio model above.
         expressive=True,
+        # Text transforms run on the LLM's text just before TTS. Setting this list
+        # replaces the defaults, so keep filter_markdown and filter_emoji, then add
+        # phonetic respellings for names the voice mispronounces. Transcripts
+        # still show the real spelling.
+        tts_text_transforms=[
+            "filter_markdown",
+            "filter_emoji",
+            text_transforms.replace({"Irfan": "Eer-fahn"}),
+        ],
     )
 
     # Start the session, which initializes the voice pipeline and warms up the models
