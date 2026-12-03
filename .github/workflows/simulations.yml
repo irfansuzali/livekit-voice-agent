@@ -17,6 +17,8 @@ on:
       - 'docs/**'
       - 'LICENSE'
       - '.github/assets/**'
+      - 'web/**'         # the web page doesn't change agent behavior
+      - '.github/workflows/web.yml'
   workflow_dispatch:
 
 permissions:

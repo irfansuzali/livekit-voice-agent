@@ -57,6 +57,8 @@ The recruiter's browser and the Python agent both join the same **room** on Live
   - [x] **5b.** Agentic RAG for deep dives: `search_career_knowledge` tool, BM25 baseline, retrieval eval in CI (recall@3 0.86)
   - [ ] **5b+.** Hybrid search (BM25 + embeddings), measured against the baseline
   - [ ] **5c.** Swap to Deepgram Nova-3 / Aura-2 + Gemini Flash-Lite, compared with simulations
+- [x] **Web page (local):** Agents UI **Aura** visualizer + live transcript in `web/`, token endpoint on a Cloudflare Worker ([ADR 0007](docs/decisions/0007-web-frontend-on-cloudflare.md))
+- [ ] **Visuals:** the agent shows diagrams, images and links on the page while it talks (tool calls forwarded to the frontend over RPC)
 - [ ] **Phase 6:** First production deploy (`lk agent create`, `livekit.toml`) + approval-gated `deploy.yml`, then embed it on my portfolio site. *Deliberately deferred until the agent is polished ([ADR 0005](docs/decisions/0005-minimize-inference-spend.md)).*
 
 ## Run it locally

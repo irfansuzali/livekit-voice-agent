@@ -43,6 +43,9 @@ coverage/
 .vscode/
 .DS_Store
 
+# Web frontend (deployed separately to Cloudflare)
+web/
+
 # Project docs and misc
 README.md
 CONTRIBUTING.md

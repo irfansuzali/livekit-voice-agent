@@ -150,3 +150,19 @@ A phase-by-phase record of building this project: what I did, what I learned, an
 - **Measure flakiness, don't guess:** `lk agent simulate --samples 3` runs a scenario 3 times and reports **pass@3** (passed at least once) and **pass^3** (passed every time). The fixed scenario scored pass^3 = 1.00. I ran it on that one scenario only, to keep costs down.
 - **Read the judge's notes on passing runs too.** It flagged two *overclaims* in conversations that passed: "Python is listed" became "proficient in Python", and a workflow "helped deals move forward". Neither is in my materials. A new rule: report skills, levels and outcomes exactly as sourced. Verified in the debugger: "Is he strong in Python?" now gets "Python is listed among his programming languages."
 - Nitpick left alone: the closing is sometimes two short sentences ("You are very welcome. Have a wonderful day!") instead of one. It's harmless, and fixing it would cost another verification run.
+
+---
+
+## Web page with the Aura visualizer (2026-12-03)
+
+**Did:**
+- Built `web/`: a one-page React app (Vite, Tailwind, shadcn) with LiveKit's Agents UI **Aura** visualizer, live transcript, and mic/hang-up controls, served by a **Cloudflare Worker** that also signs tokens ([ADR 0007](decisions/0007-web-frontend-on-cloudflare.md)).
+- The token endpoint decides everything (room, identity, 10-minute TTL, which agent joins). Verified locally: `GET` → 405, `POST` → 201, and a decoded token showed one random room and dispatch locked to `livekit-voice-agent`.
+
+**Learned:**
+- **Static hosting can't keep a secret.** GitHub Pages was my first idea, but tokens must be signed server-side. A Cloudflare Worker gives me static hosting *and* a tiny server, free, on one domain.
+- **Explicit dispatch has a deployment dimension.** `lk agent dev` registers as `dev-…`, while a token dispatches to `production` by default. Locally, `.dev.vars` sets `LIVEKIT_AGENT_DEPLOYMENT` so the page reaches my dev agent.
+- **"The mic doesn't work" was three problems:** (1) my code joined without turning the mic on (the starter passes `tracks: { microphone: { enabled: true } }` to `session.start`); (2) the browser log said `NotAllowedError`, and it worked once I opened the page in Chrome (editor-embedded browsers often block the mic); (3) I misread an agent-side "dropped track" error as an SDK incompatibility and tried a workaround that broke the data channel. **Read the browser console before the server logs**, and change one thing at a time.
+- **Docs examples drift from installed versions.** The Aura docs use `audioTrack` from `useAgent()`; the installed hook calls it `microphoneTrack`. The TypeScript build caught it.
+- Free-plan agents cold-start in 10 to 20 s, longer than the client's default 20 s agent timeout allows for comfortably, so the page waits 45 s and tells the visitor the first call can be slow.
+
